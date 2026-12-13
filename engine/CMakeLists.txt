@@ -19,3 +19,23 @@ kernelx_warnings(kernelx_engine)
 add_executable(kernelx_demo src/demo.cpp)
 target_link_libraries(kernelx_demo PRIVATE kernelx_engine)
 kernelx_warnings(kernelx_demo)
+
+if(BUILD_TESTING)
+    find_package(GTest 1.12 CONFIG QUIET)
+    if(NOT GTest_FOUND)
+        include(FetchContent)
+        set(INSTALL_GTEST OFF CACHE BOOL "")
+        set(BUILD_GMOCK OFF CACHE BOOL "")
+        set(gtest_force_shared_crt ON CACHE BOOL "")
+        FetchContent_Declare(googletest
+            URL https://codeload.github.com/google/googletest/tar.gz/refs/tags/v1.15.2
+            URL_HASH SHA256=7b42b4d6ed48810c5362c265a17faebe90dc2373c885e5216439d37927f02926
+        )
+        FetchContent_MakeAvailable(googletest)
+    endif()
+    add_executable(kernelx_tests tests/core_tests.cpp)
+    target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
+    kernelx_warnings(kernelx_tests)
+    include(GoogleTest)
+    gtest_discover_tests(kernelx_tests)
+endif()
