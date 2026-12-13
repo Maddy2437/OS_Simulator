@@ -33,3 +33,7 @@ test-results/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Optional browser test environment
+.venv/
+__pycache__/
