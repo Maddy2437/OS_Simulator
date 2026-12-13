@@ -1,0 +1,35 @@
+# Native builds
+/build*/
+/out/
+CMakeUserPresets.json
+compile_commands.json
+*.o
+*.a
+*.so
+*.wasm
+*.gcda
+*.gcno
+
+# Frontend output and test runs
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+*.log
+.vercel/
+
+# Credentials and local settings
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
