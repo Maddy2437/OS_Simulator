@@ -61,6 +61,10 @@ struct ProcessControlBlock {
     std::optional<ProcessId> waiting_for;
     std::vector<Transition> transitions;
     std::vector<std::size_t> event_indices;
+    [[nodiscard]] Tick current_burst() const noexcept {
+        if (program.io && !planned_io_issued) return program.io->after_cpu - pc;
+        return remaining;
+    }
     [[nodiscard]] std::optional<Tick> turnaround() const noexcept;
     [[nodiscard]] Tick waiting_at(Tick now) const;
     bool operator==(const ProcessControlBlock&) const = default;

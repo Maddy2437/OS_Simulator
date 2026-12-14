@@ -19,6 +19,8 @@ add_library(kernelx_engine STATIC
     src/process/ProcessManager.cpp
     src/process/ProcessOperations.cpp
     src/process/ReadyQueue.cpp
+    src/scheduler/SchedulingPolicy.cpp
+    src/scheduler/Scheduler.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)
