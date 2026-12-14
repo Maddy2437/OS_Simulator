@@ -24,6 +24,8 @@ add_library(kernelx_engine STATIC
     src/scheduler/GanttChart.cpp
     src/scheduler/SchedulingMetrics.cpp
     src/scheduler/Simulation.cpp
+    src/memory/MemoryTypes.cpp
+    src/memory/PhysicalMemory.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)
@@ -64,6 +66,7 @@ if(BUILD_TESTING)
         tests/process_manager_tests.cpp
         tests/scheduling_tests.cpp
         tests/scheduling_integration_tests.cpp
+        tests/memory_data_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)
