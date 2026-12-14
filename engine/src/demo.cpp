@@ -17,14 +17,41 @@ struct PrintPayload {
 }
 
 int main() {
-    kernelx::SimulationEngine engine;
-    engine.schedule(0, kernelx::ProcessArrival{1});
-    engine.schedule(2, kernelx::ProcessArrival{2});
-    engine.schedule(5, kernelx::TimerInterrupt{});
+    using namespace kernelx;
+    SimulationEngine engine;
+    engine.initialize();
+    engine.dispatcher().register_handler<ProcessArrival>([&](auto arrival) {
+        if (arrival.pid == 1) engine.schedule(engine.now() + 3, IoRequest{arrival.pid});
+    });
+    engine.dispatcher().register_handler<IoRequest>([&](auto request) {
+        engine.schedule(engine.now() + 5, IoCompleted{request.pid});
+    });
+    std::size_t completions = 0;
+    engine.dispatcher().register_handler<IoCompleted>([&](auto) { ++completions; });
+    engine.dispatcher().register_handler<TimerInterrupt>([&](auto) {
+        if (engine.now() == 5) engine.pause();
+    });
+
+    // Intentionally out of time order. The timer at 8 must precede the generated completion.
+    engine.schedule(8, TimerInterrupt{});
+    engine.schedule(5, TimerInterrupt{});
+    engine.schedule(0, ProcessArrival{1});
+    engine.schedule(2, ProcessArrival{2});
     engine.run();
-    for (const auto& event : engine.history()) {
-        std::cout << "t=" << event.timestamp() << " #" << event.sequence() << ' ';
-        std::visit(PrintPayload{}, event.payload());
-        std::cout << '\n';
+    if (engine.status() == SimulationStatus::Paused) {
+        std::cout << to_string(engine.status()) << " at t=" << engine.now()
+                  << " with " << engine.pending() << " pending\n";
+        engine.resume();
     }
+
+    for (std::size_t i = 0; i < engine.log().size(); ++i) {
+        const auto record = engine.log().at(i);
+        std::cout << record.order << " t=" << record.event.timestamp()
+                  << " #" << record.event.sequence() << ' ';
+        std::visit(PrintPayload{}, record.event.payload());
+        std::cout << " [" << to_string(record.outcome) << "]\n";
+    }
+    const auto state = engine.state();
+    std::cout << to_string(state.status) << " at t=" << state.now
+              << " with " << state.attempts << " events and " << completions << " I/O completion(s)\n";
 }

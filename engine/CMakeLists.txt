@@ -12,6 +12,7 @@ add_library(kernelx_engine STATIC
     src/events/SimulationEvent.cpp
     src/events/EventQueue.cpp
     src/events/EventDispatcher.cpp
+    src/events/EventLogger.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)

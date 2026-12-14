@@ -37,7 +37,7 @@ export function Guide() {
       <p>Use Git, CMake 3.24+ and a C++20 compiler in a Linux or macOS terminal. The first test build may download GoogleTest.</p>
       <pre><code>{commands}</code></pre>
       <button className="secondary" onClick={copy}>{copyStatus === 'Copied' ? <Check/> : <Copy/>}<span aria-live="polite">{copyStatus}</span></button>
-      <p>The demo prints two process arrivals and a timer interrupt. It runs separately from this dashboard. Browser integration is planned.</p>
+      <p>The demo pauses at tick 5 and resumes to show how a timer and I/O completion share tick 8. It runs separately from this dashboard. Browser integration is planned.</p>
       <a className="text-link" href={repository + '#readme'} target="_blank" rel="noreferrer">Read the project documentation <ArrowUpRight/></a>
     </dialog>
   )
