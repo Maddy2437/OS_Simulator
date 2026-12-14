@@ -3,3 +3,8 @@ project(KernelX VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_EXTENSIONS OFF)
 include(CTest)
 add_subdirectory(engine)
+
+if(EMSCRIPTEN)
+    target_compile_options(kernelx_engine PRIVATE -fexceptions)
+    add_subdirectory(bindings/wasm)
+endif()

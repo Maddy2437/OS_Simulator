@@ -64,7 +64,7 @@ private:
         }
         for (std::size_t i = blocks() * width; i < count_;) {
             const auto length = std::min(width, count_ - i);
-            tail_.push_back(std::make_shared<const std::vector<T>>(source.begin() + i, source.begin() + i + length));
+            tail_.push_back(std::make_shared<const std::vector<T>>(source.data() + i, source.data() + i + length));
             if (length == width && tail_.size() == width) {
                 groups_.push_back(std::make_shared<const std::vector<Block>>(std::move(tail_)));
                 tail_.clear();

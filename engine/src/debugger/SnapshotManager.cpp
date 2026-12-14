@@ -13,7 +13,7 @@ SnapshotId SnapshotManager::create(const ProcessManager& os) {
 
 SnapshotId SnapshotManager::save(const ProcessManager& os, BranchId branch, CheckpointKind kind,
                                  const SimulationSnapshot* prefix) {
-    if (saved_.size() == std::numeric_limits<std::uint64_t>::max()) throw std::overflow_error("snapshot ID");
+    if (saved_.size() == std::numeric_limits<std::size_t>::max()) throw std::overflow_error("snapshot ID");
     const SnapshotId id{saved_.size() + 1};
     auto state = StateCodec::encode(os, prefix);
     const auto& k = state.kernel;

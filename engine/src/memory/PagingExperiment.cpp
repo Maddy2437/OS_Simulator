@@ -66,7 +66,7 @@ ReferenceTrace belady_trace(std::uint64_t page_size) {
 PagingRun run_trace(const ReferenceTrace& trace, MemoryConfig config) {
     config.validate();
     validate_trace(trace);
-    if (trace.size() >= static_cast<std::uint64_t>(std::numeric_limits<Tick>::max())) {
+    if (static_cast<std::uint64_t>(trace.size()) >= static_cast<std::uint64_t>(std::numeric_limits<Tick>::max())) {
         throw std::length_error("trace exceeds simulation time");
     }
     std::set<ProcessId> processes;

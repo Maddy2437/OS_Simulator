@@ -49,7 +49,7 @@ BranchId DebuggerController::branch(std::string name, BranchEdit change) {
     Branch child{};
     child.info = {id, std::move(name), active_, at};
     const auto& rows = parent.history.entries();
-    child.history.entries_.assign(rows.begin(), rows.begin() + count(at));
+    child.history.entries_.assign(rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(count(at)));
     // The edited boundary supersedes the parent checkpoint at exactly this position.
     child.nearest.insert(parent.nearest.begin(), parent.nearest.lower_bound(at));
     for (auto checkpoint : parent.checkpoints) {

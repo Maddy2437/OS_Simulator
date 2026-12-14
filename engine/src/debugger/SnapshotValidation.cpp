@@ -229,7 +229,7 @@ void check_memory(const SimulationSnapshot& s) {
             else ++performance.tlb.misses;
         }
         if (ref.initial != TranslationStatus::Success) {
-            require(recorded.faults < m.faults.size() && m.faults.at(recorded.faults) ==
+            require(recorded.faults < m.faults.size() && m.faults.at(static_cast<std::size_t>(recorded.faults)) ==
                     PageFault{result.pid, result.address, result.vpn, result.access, ref.initial, result.at},
                     "fault history");
         }

@@ -31,10 +31,10 @@ HistoryEntry EventReplayer::execute(ProcessManager& os, BranchId origin) {
     }
     if (os.scheduler()) {
         const auto& values = os.scheduler()->decisions();
-        row.decisions.assign(values.begin() + decisions, values.end());
+        row.decisions.assign(values.begin() + static_cast<std::ptrdiff_t>(decisions), values.end());
     }
     const auto& closed = os.cpu().slices();
-    row.closed_slices.assign(closed.begin() + slices, closed.end());
+    row.closed_slices.assign(closed.begin() + static_cast<std::ptrdiff_t>(slices), closed.end());
     return row;
 }
 
