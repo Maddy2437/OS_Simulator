@@ -38,6 +38,7 @@ if(BUILD_TESTING)
     add_executable(kernelx_tests
         tests/core_tests.cpp
         tests/dispatcher_tests.cpp
+        tests/kernel_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)
