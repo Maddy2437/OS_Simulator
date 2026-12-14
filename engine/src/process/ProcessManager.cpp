@@ -7,9 +7,10 @@ ProcessManager::ProcessManager(Tick switch_cost, ReadySelector selector, MemoryC
     : cpu_(switch_cost), selector_(std::move(selector)), memory_(engine_, config) {
     auto& handlers = engine_.dispatcher();
     handlers.register_handler<MemoryEvent>([this](const auto& e) {
-        // Invalid-space accesses can refer to a PID that has no PCB.
-        if (table_.entries().contains(e.subject)) observe(e.subject);
-        else charge_cpu();
+        // A PID missing at access time may have been created before notice delivery.
+        const auto* access = std::get_if<TranslationResult>(&memory_.detail(e));
+        if (access && access->status == TranslationStatus::InvalidSpace) charge_cpu();
+        else observe(e.subject);
     });
     handlers.register_handler<ProcessEvent>([this](const auto& e) {
         observe(e.pid);

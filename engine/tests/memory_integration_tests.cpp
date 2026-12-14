@@ -198,6 +198,19 @@ TEST(MemoryEvents, ExactOrderMetadataAndOneFaultPerRejectedAccess) {
     EXPECT_EQ(m.statistics().successful, 1u);
 }
 
+TEST(MemoryEvents, FailedLookupCannotAttachToAFuturePid) {
+    ProcessManager os;
+    const auto result = os.memory().read(ProcessId{1}, address);
+    ASSERT_EQ(result.status, TranslationStatus::InvalidSpace);
+    const auto pid = os.create({"new", 2});
+    ASSERT_EQ(pid, ProcessId{1});
+    os.run();
+    EXPECT_EQ(os.memory().faults().size(), 1u);
+    ASSERT_FALSE(os.get(pid).event_indices.empty());
+    const auto first = os.get(pid).event_indices.front();
+    EXPECT_EQ(memory_kind(os.kernel().history().at(first).payload()), MemoryKind::AddressSpaceCreated);
+}
+
 TEST(MemoryEvents, StatisticsPartitionAttemptsByTypeAndOutcome) {
     ProcessManager os;
     auto& m = os.memory();
