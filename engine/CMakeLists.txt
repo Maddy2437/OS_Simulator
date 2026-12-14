@@ -90,6 +90,8 @@ if(BUILD_TESTING)
         tests/memory_integration_tests.cpp
         tests/tlb_tests.cpp
         tests/replacement_policy_tests.cpp
+        tests/paging_integration_tests.cpp
+        tests/paging_trace_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)
