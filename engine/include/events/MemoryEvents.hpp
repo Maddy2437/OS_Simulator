@@ -6,7 +6,9 @@
 namespace kernelx {
 enum class MemoryKind : std::uint8_t {
     AddressSpaceCreated, AddressSpaceDestroyed, PageAllocated, PageFreed, PageMapped,
-    PageUnmapped, PermissionsChanged, MemoryAccess, PageFault, PermissionViolation
+    PageUnmapped, PermissionsChanged, MemoryAccess, PageFault, PermissionViolation,
+    TlbHit, TlbMiss, TlbEntryInserted, TlbEntryEvicted, TlbInvalidated,
+    PageReference, PageLoaded, PageEvicted, PageReplacement, DirtyPageWriteBack
 };
 [[nodiscard]] std::string_view to_string(MemoryKind kind);
 

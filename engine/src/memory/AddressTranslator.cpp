@@ -14,7 +14,7 @@ bool allowed(Permissions permissions, AccessType type) {
 } // namespace
 
 TranslationResult AddressTranslator::translate(AddressSpaces& spaces, const PhysicalMemory& ram,
-        ProcessId pid, VirtualAddress address, AccessType type, Tick now) {
+        ProcessId pid, VirtualAddress address, AccessType type, Tick now, TranslationPath* path) {
     using enum TranslationStatus;
     const auto raw = static_cast<std::uint64_t>(address);
     const VirtualPage vpn{raw / ram.page_size()};
@@ -26,25 +26,41 @@ TranslationResult AddressTranslator::translate(AddressSpaces& spaces, const Phys
         result.status = InvalidAddress;
         return result;
     }
-    auto& entries = space->second.table_.entries_;
-    const auto found = entries.find(vpn);
-    if (found == entries.end()) {
-        result.status = Unmapped;
-        return result;
+    PageTableEntry* entry = nullptr;
+    Permissions permissions;
+    if (path && path->cache && path->cache->capacity()) {
+        const auto line = path->cache->lookup({pid, vpn});
+        path->outcome = line ? TlbOutcome::Hit : TlbOutcome::Miss;
+        if (line) {
+            result.frame = line->entry.frame;
+            permissions = line->entry.permissions;
+            entry = &line->metadata.get();
+        }
     }
-    auto& entry = found->second;
-    if (!entry.present()) {
-        result.status = NotPresent;
-        return result;
+    if (!entry) {
+        auto& entries = space->second.table_.entries_;
+        const auto found = entries.find(vpn);
+        if (found == entries.end()) {
+            result.status = Unmapped;
+            return result;
+        }
+        entry = &found->second;
+        permissions = entry->permissions;
+        if (!entry->present()) {
+            // A disallowed request must never trigger a load or displace a resident.
+            result.status = path && path->demand && !allowed(permissions, type) ? PermissionDenied : NotPresent;
+            return result;
+        }
+        result.frame = entry->frame;
     }
-    result.frame = entry.frame;
-    if (!allowed(entry.permissions, type)) {
+    if (path) path->entry = entry;
+    if (!allowed(permissions, type)) {
         result.status = PermissionDenied;
         return result;
     }
-    result.physical = ram.resolve(*entry.frame, result.offset, {pid, vpn});
-    entry.referenced = true;
-    if (type == AccessType::Write) entry.dirty = true;
+    result.physical = ram.resolve(*result.frame, result.offset, {pid, vpn});
+    entry->referenced = true;
+    if (type == AccessType::Write) entry->dirty = true;
     result.status = Success;
     return result;
 }

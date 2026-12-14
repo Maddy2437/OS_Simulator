@@ -33,6 +33,9 @@ add_library(kernelx_engine STATIC
     src/memory/MemoryManager.cpp
     src/memory/Tlb.cpp
     src/memory/PageReplacement.cpp
+    src/memory/MemoryPerformance.cpp
+    src/memory/MemoryAccess.cpp
+    src/memory/PageFaultHandler.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)

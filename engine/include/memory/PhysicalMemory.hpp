@@ -26,6 +26,7 @@ public:
     void release(FrameId frame, FrameOwner expected);
     void reset() noexcept;
     [[nodiscard]] std::optional<FrameOwner> owner(FrameId frame) const;
+    [[nodiscard]] std::uint64_t count() const noexcept { return count_; }
     [[nodiscard]] const auto& owners() const noexcept { return owners_; }
     [[nodiscard]] PhysicalSnapshot snapshot() const;
 private:

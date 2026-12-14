@@ -13,6 +13,7 @@ struct MemoryStatistics {
     std::uint64_t unmapped = 0;
     std::uint64_t not_present = 0;
     std::uint64_t permission_violations = 0;
+    std::uint64_t resolved = 0;
     std::uint64_t exhaustions = 0;
     void record(const TranslationResult& result);
     bool operator==(const MemoryStatistics&) const = default;

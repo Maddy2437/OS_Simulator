@@ -6,7 +6,8 @@
 
 namespace kernelx {
 MemoryManager::MemoryManager(SimulationEngine& engine, MemoryConfig config)
-    : engine_(engine), config_(config), ram_(config) {}
+    : engine_(engine), config_(config), ram_(config), tlb_(config.tlb_capacity),
+      replacement_(config.replacement) {}
 
 void MemoryManager::check() const {
     if (engine_.status() == SimulationStatus::Failed) throw std::logic_error("reset failed simulation");
@@ -29,6 +30,7 @@ MemoryKind MemoryManager::create_space(ProcessId pid, std::uint64_t bytes) {
 }
 
 MemoryKind MemoryManager::destroy_space(ProcessId pid) {
+    invalidate_tlb(pid);
     const auto& entries = space(pid).table().entries();
     while (!entries.empty()) free_page(pid, entries.begin()->first);
     spaces_.erase(pid);
@@ -44,6 +46,10 @@ void MemoryManager::replace_space(ProcessId pid, std::uint64_t bytes) {
 }
 
 void MemoryManager::reset() {
+    tlb_.reset();
+    replacement_.reset();
+    references_.clear();
+    performance_ = {};
     spaces_.clear();
     ram_.frames_.reset();
     stats_ = {};
@@ -87,8 +93,11 @@ AllocationResult MemoryManager::bind(ProcessId pid, VirtualPage vpn, std::option
         ram_.frames_.release(*frame, owner);
         throw;
     }
+    replacement_.loaded(owner);
+    ++performance_.loads;
     if (fresh) publish(pid, MemoryKind::PageAllocated, PageChange{vpn, PageTableEntry{{}, *fresh}});
     publish(pid, MemoryKind::PageMapped, PageChange{vpn, table.at(vpn)});
+    if (tracing()) publish(pid, MemoryKind::PageLoaded, PageChange{vpn, table.at(vpn)});
     return {AllocationStatus::Mapped, frame};
 }
 
@@ -97,6 +106,8 @@ void MemoryManager::unmap_page(ProcessId pid, VirtualPage vpn) {
     auto& table = spaces_.at(pid).table_;
     const auto old = table.at(vpn);
     if (!old.frame) throw std::logic_error("page not resident");
+    invalidate_tlb(pid, vpn);
+    replacement_.removed({pid, vpn});
     ram_.frames_.release(*old.frame, {pid, vpn});
     table.unmap(vpn);
     publish(pid, MemoryKind::PageUnmapped, PageChange{vpn, old});
@@ -114,24 +125,10 @@ void MemoryManager::free_page(ProcessId pid, VirtualPage vpn) {
 void MemoryManager::protect(ProcessId pid, VirtualPage vpn, Permissions permissions) {
     check();
     auto& table = spaces_.at(pid).table_;
+    (void)table.at(vpn);
+    invalidate_tlb(pid, vpn);
     table.protect(vpn, permissions);
     publish(pid, MemoryKind::PermissionsChanged, PageChange{vpn, table.at(vpn)});
-}
-
-TranslationResult MemoryManager::access(ProcessId pid, VirtualAddress address, AccessType type) {
-    check();
-    const auto now = engine_.now();
-    const auto result = AddressTranslator::translate(spaces_, ram_, pid, address, type, now);
-    stats_.record(result);
-    const auto index = publish(pid, MemoryKind::MemoryAccess, result);
-    if (const auto fault = result.fault()) {
-        faults_.push_back(*fault);
-        engine_.schedule(now, MemoryEvent{pid, index, MemoryKind::PageFault});
-        if (fault->reason == TranslationStatus::PermissionDenied) {
-            engine_.schedule(now, MemoryEvent{pid, index, MemoryKind::PermissionViolation});
-        }
-    }
-    return result;
 }
 
 TranslationResult MemoryManager::read(ProcessId pid, VirtualAddress address) {
@@ -147,7 +144,7 @@ TranslationResult MemoryManager::execute(ProcessId pid, VirtualAddress address) 
 }
 
 MemorySnapshot MemoryManager::snapshot() const {
-    MemorySnapshot result{config_, ram_.snapshot(), {}, stats_};
+    MemorySnapshot result{config_, ram_.snapshot(), {}, stats_, performance(), tlb_.entries()};
     for (const auto& [pid, space] : spaces_) result.spaces.push_back(space.snapshot());
     return result;
 }

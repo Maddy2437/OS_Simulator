@@ -14,6 +14,16 @@ std::string_view to_string(MemoryKind kind) {
     case MemoryAccess: return "MemoryAccess";
     case PageFault: return "PageFault";
     case PermissionViolation: return "PermissionViolation";
+    case TlbHit: return "TlbHit";
+    case TlbMiss: return "TlbMiss";
+    case TlbEntryInserted: return "TlbEntryInserted";
+    case TlbEntryEvicted: return "TlbEntryEvicted";
+    case TlbInvalidated: return "TlbInvalidated";
+    case PageReference: return "PageReference";
+    case PageLoaded: return "PageLoaded";
+    case PageEvicted: return "PageEvicted";
+    case PageReplacement: return "PageReplacement";
+    case DirtyPageWriteBack: return "DirtyPageWriteBack";
     }
     return "Unknown";
 }

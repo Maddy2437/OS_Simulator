@@ -32,6 +32,8 @@ struct TlbLine {
 class Tlb {
 public:
     explicit Tlb(std::size_t capacity) : capacity_(capacity) {}
+    Tlb(const Tlb&) = delete;
+    Tlb& operator=(const Tlb&) = delete;
     [[nodiscard]] std::size_t capacity() const noexcept { return capacity_; }
     [[nodiscard]] std::size_t size() const noexcept { return lines_.size(); }
     [[nodiscard]] const TlbStatistics& statistics() const noexcept { return stats_; }

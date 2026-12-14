@@ -9,7 +9,14 @@ void MemoryStatistics::record(const TranslationResult& result) {
     }
     using enum TranslationStatus;
     switch (result.status) {
-    case Success: ++successful; return;
+    case Success:
+        ++successful;
+        if (result.resolution != FaultResolution::None) {
+            ++resolved;
+            ++not_present;
+            ++faults;
+        }
+        return;
     case InvalidSpace: ++invalid_spaces; break;
     case InvalidAddress: ++invalid_addresses; break;
     case Unmapped: ++unmapped; break;

@@ -38,6 +38,7 @@ struct Permissions {
     bool operator==(const Permissions&) const = default;
 };
 
+enum class FaultResolution { None, Loaded, Replaced, Exhausted, NoEligibleVictim };
 enum class AccessType { Read, Write, Execute };
 enum class TranslationStatus { Success, InvalidSpace, InvalidAddress, Unmapped, NotPresent, PermissionDenied };
 [[nodiscard]] std::string_view to_string(TranslationStatus status);
@@ -62,6 +63,7 @@ struct TranslationResult {
     TranslationStatus status;
     std::optional<FrameId> frame{};
     std::optional<PhysicalAddress> physical{};
+    FaultResolution resolution = FaultResolution::None;
     [[nodiscard]] std::optional<PageFault> fault() const;
     bool operator==(const TranslationResult&) const = default;
 };
