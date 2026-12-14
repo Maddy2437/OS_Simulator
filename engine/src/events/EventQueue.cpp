@@ -1,4 +1,5 @@
 #include "events/EventQueue.hpp"
+#include <algorithm>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -13,19 +14,30 @@ Sequence EventQueue::schedule(Tick timestamp, Payload payload) {
         throw std::overflow_error("event sequence exhausted");
     }
     // Only successful insertions consume identifiers.
-    events_.emplace(timestamp, last_ + 1, payload);
+    events_.emplace_back(timestamp, last_ + 1, payload);
+    std::push_heap(events_.begin(), events_.end(), Later{});
     return ++last_;
 }
 
 const SimulationEvent* EventQueue::peek() const noexcept {
-    return empty() ? nullptr : &events_.top();
+    return empty() ? nullptr : &events_.front();
 }
 
 std::optional<SimulationEvent> EventQueue::pop() {
     if (empty()) return std::nullopt;
-    auto event = events_.top();
-    events_.pop();
+    std::pop_heap(events_.begin(), events_.end(), Later{});
+    auto event = events_.back();
+    events_.pop_back();
     return event;
+}
+
+bool EventQueue::cancel(Sequence id) {
+    auto it = std::ranges::find(events_, id, &SimulationEvent::sequence);
+    if (it == events_.end()) return false;
+    *it = events_.back();
+    events_.pop_back();
+    std::make_heap(events_.begin(), events_.end(), Later{});
+    return true;
 }
 
 void EventQueue::reset() {

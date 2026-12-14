@@ -15,6 +15,7 @@ public:
 
     void initialize();
     Sequence schedule(Tick timestamp, Payload payload);
+    [[nodiscard]] bool cancel(Sequence id);
     [[nodiscard]] std::optional<SimulationEvent> step();
     std::size_t run();
     std::size_t run_for(std::size_t event_limit);

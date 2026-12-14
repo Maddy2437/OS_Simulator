@@ -32,6 +32,15 @@ Sequence SimulationEngine::schedule(Tick timestamp, Payload payload) {
     return id;
 }
 
+bool SimulationEngine::cancel(Sequence id) {
+    if (status_ == SimulationStatus::Failed) throw std::logic_error("reset the failed engine");
+    if (!queue_.cancel(id)) return false;
+    if (queue_.empty() && status_ != SimulationStatus::Running) {
+        status_ = SimulationStatus::Completed;
+    }
+    return true;
+}
+
 void SimulationEngine::execute_next() {
     // Reserve the record before consuming work. Never hold a heap reference across dispatch.
     log_.begin(*queue_.peek());

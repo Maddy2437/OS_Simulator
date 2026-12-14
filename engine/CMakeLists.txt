@@ -39,6 +39,7 @@ if(BUILD_TESTING)
         tests/core_tests.cpp
         tests/dispatcher_tests.cpp
         tests/kernel_tests.cpp
+        tests/cancellation_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)

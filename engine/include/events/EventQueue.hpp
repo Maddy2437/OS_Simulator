@@ -1,7 +1,6 @@
 #pragma once
 #include "events/SimulationEvent.hpp"
 #include <optional>
-#include <queue>
 #include <vector>
 
 namespace kernelx {
@@ -12,13 +11,14 @@ public:
     [[nodiscard]] std::optional<SimulationEvent> pop();
     [[nodiscard]] bool empty() const noexcept { return events_.empty(); }
     [[nodiscard]] std::size_t size() const noexcept { return events_.size(); }
+    [[nodiscard]] bool cancel(Sequence id);
     void reset();
 
 private:
     struct Later {
         bool operator()(const SimulationEvent& a, const SimulationEvent& b) const noexcept;
     };
-    std::priority_queue<SimulationEvent, std::vector<SimulationEvent>, Later> events_;
+    std::vector<SimulationEvent> events_;
     Sequence last_ = 0;
 };
 } // namespace kernelx
