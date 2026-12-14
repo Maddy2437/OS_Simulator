@@ -77,6 +77,7 @@ if(BUILD_TESTING)
         tests/scheduling_integration_tests.cpp
         tests/memory_data_tests.cpp
         tests/memory_translation_tests.cpp
+        tests/memory_integration_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)
