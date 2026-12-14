@@ -44,15 +44,15 @@ SchedulingAlgorithm parse_algorithm(std::string_view value) {
 }
 
 void summary(const std::vector<SchedulingResult>& results) {
-    std::cout << std::fixed << std::setprecision(4)
+    std::cout << std::defaultfloat << std::setprecision(6)
               << "Algorithm               Avg WT     Avg TAT      Avg RT      CPU %    Jobs/tick    Switches     Elapsed\n";
     for (const auto& result : results) {
         const auto& m = result.metrics;
         std::cout << std::left << std::setw(19) << to_string(result.algorithm) << std::right
-                  << std::setw(11) << m.average_waiting << std::setw(12) << m.average_turnaround
-                  << std::setw(12) << m.average_response << std::setw(11) << m.utilization
-                  << std::setw(13) << m.throughput << std::setw(12) << m.switches
-                  << std::setw(12) << m.elapsed << '\n';
+                  << ' ' << std::setw(10) << m.average_waiting << ' ' << std::setw(11) << m.average_turnaround
+                  << ' ' << std::setw(11) << m.average_response << ' ' << std::setw(10) << m.utilization
+                  << ' ' << std::setw(12) << m.throughput << ' ' << std::setw(11) << m.switches
+                  << ' ' << std::setw(11) << m.elapsed << '\n';
     }
 }
 
@@ -71,9 +71,9 @@ void detail(const SchedulingResult& result) {
               << "\n\nPID   Arrival   CPU   Blocked   Finish   TAT    WT    RT\n";
     for (const auto& p : m.processes) {
         std::cout << 'P' << std::left << std::setw(4) << number(p.pid) << std::right
-                  << std::setw(8) << p.arrival << std::setw(6) << p.cpu << std::setw(10) << p.blocked
-                  << std::setw(9) << p.completion.value() << std::setw(6) << p.turnaround.value()
-                  << std::setw(6) << p.waiting << std::setw(6) << p.response.value() << '\n';
+                  << ' ' << std::setw(7) << p.arrival << ' ' << std::setw(5) << p.cpu << ' ' << std::setw(9) << p.blocked
+                  << ' ' << std::setw(8) << p.completion.value() << ' ' << std::setw(5) << p.turnaround.value()
+                  << ' ' << std::setw(5) << p.waiting << ' ' << std::setw(5) << p.response.value() << '\n';
     }
     std::cout << "\nScheduling decisions\n";
     for (const auto& d : result.decisions) std::cout << "t=" << d.at << "  " << explain(d) << '\n';
