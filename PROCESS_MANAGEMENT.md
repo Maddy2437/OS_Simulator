@@ -2,7 +2,8 @@
 
 KERNELX models one CPU, integer virtual time and process metadata. No system
 call in this module launches a host process. The default selector takes the
-first ready PID. No Day 4 scheduling algorithm or policy comparison is active.
+first ready PID. For same-tick policy selection and comparisons see
+[CPU scheduling](CPU_SCHEDULING.md).
 
 ## Try the scenario
 
@@ -102,12 +103,14 @@ Membership checks, duplicate protection and removal by PID are O(n).
 Process table lookup is O(log n). The optional `ReadySelector` callback receives
 a const ready queue, a const table and the current tick. It must be a deterministic,
 read-only function returning a ready PID. The manager validates its choice.
-Only the default FIFO behavior is provided. Selection runs inside the kernel so
+The separate Scheduler constructor opts into the six policies, coalesced
+decisions and optional quantum expiry. Selection runs inside the kernel so
 an exception stops the run in Failed. Reset is then required.
 
 A selected PID remains Ready and reserved until CpuDispatch. Occupancy and
-reservation are mutually exclusive. A new arrival never displaces an existing
-reservation. ContextSwitchStarted records the target and optional outgoing PID.
+reservation are mutually exclusive. The legacy selector keeps its reservation.
+SRTF and preemptive priority recheck the target at switch completion.
+ContextSwitchStarted records the target and optional outgoing PID.
 ContextSwitchCompleted is scheduled through the same heap. It schedules
 CpuDispatch, which removes the PID from Ready, restores the PCB, starts its next
 slice and emits ProcessDispatched. Zero-cost transitions still generate events.
@@ -119,7 +122,8 @@ completion or dispatch and emits ContextSwitchCancelled. Elapsed delay stays
 in the clock. If a tick has elapsed since CPU release, the replacement starts
 from idle. No process receives CPU credit during switching.
 
-The CPU books one endpoint at the next planned I/O point or image completion.
+The CPU books one endpoint at the next planned I/O point, image completion
+or earlier Round Robin quantum expiry.
 At every delivered event it charges the running PCB only for elapsed ticks since
 the previous update. On release it saves a half-open slice with start, end and
 both program counters. An immediate external command can produce a zero-length
@@ -174,4 +178,5 @@ timer with normal insertion ordering. If an earlier-inserted timer shares a
 tick with a due CPU endpoint, consume the endpoint before issuing a competing
 running-process command. Administrative termination can still cancel the endpoint.
 Use `reset()` on the manager to clear the table, CPU, event history, IDs and
-queue together. It retains the selector and switch-cost configuration.
+queue together. It retains the selector or policy, quantum and switch cost.
+Scheduler decisions and pending decision flags clear on reset.

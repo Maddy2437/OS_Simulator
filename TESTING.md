@@ -10,7 +10,9 @@ for mode in Debug Release; do
   cmake --build "build-$mode" --parallel 4 &&
   ctest --test-dir "build-$mode" --output-on-failure &&
   "./build-$mode/engine/kernelx_demo" &&
-  "./build-$mode/engine/kernelx_process_demo" || exit 1
+  "./build-$mode/engine/kernelx_process_demo" &&
+  "./build-$mode/engine/kernelx_schedule" --scenario D --algorithm srtf &&
+  "./build-$mode/engine/kernelx_schedule" --scenario A --compare || exit 1
 done
 ```
 
@@ -22,7 +24,7 @@ to the unpacked source.
 
 ## Coverage
 
-The native test executable contains 77 cases in 17 suites. Day 1's 19 cases
+The native test executable contains 111 cases in 25 suites. Day 1's 19 cases
 remain unchanged in `engine/tests/core_tests.cpp`. The 21 Day 2 additions live in
 `dispatcher_tests.cpp` and `kernel_tests.cpp` in the same directory.
 
@@ -67,6 +69,44 @@ full PCB map, IDs, transitions, event outcomes, CPU intervals and final kernel
 state to a reference execution. A separate test fixes the expected timeline
 independently, including 36 events ending at tick 18.
 
+### Day 4 coverage
+
+The scheduling suite adds 34 GoogleTests. The [algorithm cases](engine/tests/scheduling_tests.cpp)
+use hand-derived PID sequences and end times. The [integration cases](engine/tests/scheduling_integration_tests.cpp)
+check the results against kernel execution and independently calculated metrics.
+
+| Suite | Cases | Checks |
+| --- | ---: | --- |
+| FcfsScheduling | 3 | Arrival and queue order, idle gaps, I/O, overhead and exact process metrics |
+| SjfScheduling | 3 | Simultaneous eligibility, non-preemption, ties and next burst before I/O |
+| SrtfScheduling | 4 | Multiple interruptions, exact remaining ties, cancelled endpoints, I/O and coincident completion |
+| RoundRobinScheduling | 6 | Quantum bounds, natural endpoints, wakeups, requeue, late booking and single-owner slices |
+| PriorityScheduling | 3 | Signed priorities, ties, interruption on arrival or wakeup and a finite starvation example |
+| SchedulingComparison | 4 | Hand-worked scenario A metrics and paths, input isolation, replay, single-event and batch execution |
+| SchedulingTimeline | 7 | Redirects, long switches, partial snapshots, malformed segments, expired-owner termination and exec |
+| SchedulingLimits | 4 | Empty runs, invalid input, bounded execution, near-maximum ticks and 2,048 simultaneous jobs |
+
+For each scenario A–F, all six policies run at costs 0 and 2. Four repeat
+comparisons per configuration must equal the reference, including every
+event payload and sequence, decision, segment, metric and final tick.
+Tests match execution starts to CpuDispatch events, require full interval
+coverage and compare per-PID CPU and blocked totals with workload inputs.
+A separate test checks exclusive ownership, live chart accounting, reset
+and delivery outcomes after steps and seven-event batches.
+
+```bash
+./build-Release/engine/kernelx_tests --gtest_filter='*Scheduling*.*'
+python3 engine/tests/scheduling_oracle.py build-Release/engine/kernelx_schedule
+```
+
+The optional [Python checker](engine/tests/scheduling_oracle.py) uses only
+the standard library. It simulates 200 small workloads with seed 497413
+one tick at a time and compares all 1,200 CLI runs. It independently
+accumulates waits, records dispatch and completion times, and matches
+every tick of useful work, idle and switching plus switch counts. Inputs
+include one to eight jobs, I/O, mixed signed priorities, quanta 1–5
+and switch costs 0–4. The production simulator remains event driven.
+
 ### Kernel determinism checks
 
 - Three runs of 500 arrivals over 17 ticks match an independent stable sort.
@@ -83,7 +123,7 @@ independently, including 36 events ending at tick 18.
 Run just the focused cases with
 `ctest --test-dir build-Debug -R 'Determinism|RepeatedWorkload|ReverseTimestamps|Followups' --output-on-failure`.
 
-Day 2 and Day 3 verification also ran the entire test binary under GCC AddressSanitizer
+Day 2 through Day 4 verification also ran the entire test binary under GCC AddressSanitizer
 and UndefinedBehaviorSanitizer. This environment prevented LeakSanitizer from
 running during test discovery. Leak detection was disabled for both discovery
 and execution, so leak checking remains unverified. See the [daily log](DAILY_LOG.md)

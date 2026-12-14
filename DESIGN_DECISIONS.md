@@ -37,3 +37,14 @@
 | Reservation through dispatch | During switching, the selected PID remains Ready, so the overhead contributes to waiting. Later arrivals do not steal that reservation. A killed target releases it. |
 | FIFO selection seam | An optional callback can inspect the ready queue and process table. Only the default front-of-queue choice ships in this milestone. Selector errors occur inside kernel dispatch and mark the run Failed. |
 | Simulated calls | Fork copies work position, exec preserves lifetime identity and wait targets one direct child. Historical rows allow inspection without implementing host resources or Unix reaping. |
+
+## Day 4 decisions
+
+| Decision | Rationale and trade-off |
+| --- | --- |
+| Same-tick scheduling point | Immediate selection on the first admission hid shorter simultaneous jobs. Queuing one decision behind existing triggers lets policies inspect all eligible jobs and keeps the original kernel order. |
+| Single pending CPU deadline | The earlier of natural completion, blocking or RR expiry determines the event. Natural boundaries win ties. Preemption cancels the old endpoint. |
+| Read-only policy ranking | Stable scanning keeps one authoritative ready queue. Ranked selection costs O(R log N) with R ready and N table entries. The benchmark exposes this cost. |
+| Recheck preemptive reservations | A shorter or higher-priority job arriving during switching can win before dispatch without a zero-length execution or a second charge. |
+| Trace-based analysis | CPU slices, switch notifications and PCB transitions retain the evidence behind each number. Full histories consume space proportional to delivered events and slices. |
+| Fresh state for comparisons | Construct a new manager per run. The same input and options produce stable sequences, decisions and metrics independent of policy order. |

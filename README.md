@@ -7,14 +7,15 @@ The simulator models OS decisions in virtual time. It does not execute processes
 
 [Repository](https://github.com/Maddy2437/OS_Simulator) · [Milestone status](PROJECT_STATUS.md) · [Architecture](ARCHITECTURE.md) · [Test guide](TESTING.md)
 
-### What works on Day 3
+### What works on Day 4
 
+- **[CPU scheduling](CPU_SCHEDULING.md)** — six native policies, custom jobs, I/O, adjustable quantum and switching cost, event-derived Gantt timelines, decision explanations and [performance metrics](SCHEDULING_METRICS.md).
 - **Process management** — typed PIDs, inspectable PCBs, automatic admission, one CPU, FIFO selection, context-switch cost, preemption, I/O and simulated fork, exec, wait and exit.
 - **Native kernel** — monotonic virtual time, typed callbacks, deterministic scheduling, step, bounded runs, pause, resume, reset and inspectable execution outcomes.
 - **Dashboard** — responsive module previews and setup help. The browser remains disconnected from the native engine.
-- **Verification** — 77 GoogleTest cases, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
+- **Verification** — 111 GoogleTest cases, 1,200 independent schedule checks, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
 
-The goal is to let students follow OS decisions and engineers inspect the C++ behind them. Scheduling policies, paging, TLB and replacement algorithms, time travel, WebAssembly and deployment are planned. No API key or application server is required.
+The goal is to let students follow OS decisions and engineers inspect the C++ behind them. Paging, TLB and replacement algorithms, time travel, WebAssembly and deployment are planned. No API key or application server is required.
 
 ### Try the native demo
 
@@ -30,9 +31,23 @@ ctest --test-dir build --output-on-failure
 ./build/engine/kernelx_demo
 ```
 
+### Compare CPU schedulers
+
+```bash
+./build/engine/kernelx_schedule --scenario A --compare
+./build/engine/kernelx_schedule --scenario D --algorithm srtf
+./build/engine/kernelx_schedule --algorithm rr --quantum 2 --switch 1 --process 0,6,1,2,3 --process 1,4,3
+```
+
+In scenario A with zero switch cost, SRTF has the lowest average wait
+(3.5 ticks). With a one-tick cost, SJF wins on wait (5.5 ticks versus
+6 for SRTF). Run the first command again with `--switch 1` to see how
+preemption changes the trade-off. A single-policy run prints the timeline,
+each process's metrics and the reasons for dispatches and interruptions.
+
 ### Follow the process demo
 
-The first executable prints 36 events, the CPU slices and the final process
+`kernelx_process_demo` prints 36 events, the CPU slices and the final process
 table. P1 requests I/O at tick 2, returns to Ready at 5, then resumes at tick 14
 with its program counter at 2. Three one-tick switches plus 15 ticks of CPU work
 give a final time of 18. The following excerpt comes from the Release build.
@@ -75,8 +90,9 @@ Compare the last two rows. The timer and completion are both due at tick 8. The 
 
 ```bash
 cmake -S . -B build-Release -DCMAKE_BUILD_TYPE=Release -DKERNELX_BUILD_BENCHMARKS=ON
-cmake --build build-Release --target kernelx_benchmark --parallel 4
+cmake --build build-Release --target kernelx_benchmark kernelx_schedule_benchmark --parallel 4
 ./build-Release/engine/kernelx_benchmark
+./build-Release/engine/kernelx_schedule_benchmark
 ```
 
 ### Open the dashboard

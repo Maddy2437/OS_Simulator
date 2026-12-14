@@ -89,3 +89,42 @@ reduced it to 32 bytes while keeping the optional public accessor. Larger values
 can cost more to move through the heap and history, but these measurements do
 not isolate that effect. The benchmark never cancels work. Further profiling
 should separate heap and logging costs before changing the data structures.
+
+## Day 4 CPU scheduling
+
+Build the optional [scheduling benchmark](engine/benchmarks/scheduling_benchmark.cpp)
+from the repository root.
+
+```bash
+cmake -S . -B build-Release -DCMAKE_BUILD_TYPE=Release -DKERNELX_BUILD_BENCHMARKS=ON
+cmake --build build-Release --target kernelx_schedule_benchmark --parallel 4
+./build-Release/engine/kernelx_schedule_benchmark
+```
+
+For job index i starting at zero, arrival is i mod 25, burst is
+1 + (i mod 9), and priority is i mod 7. The workload uses quantum 2,
+switch cost 1 and no I/O. Each row runs a reference once and then measures
+five fresh simulations with a steady clock. Each timed call includes PCB
+creation, kernel execution, decision records, chart and metrics construction
+and result creation. Input generation, comparison against the reference,
+result destruction and printing are outside the timer. The harness checks
+total CPU demand and full result equality.
+
+Median wall time in milliseconds on the shared Debian x86-64 host with
+GCC 14.2.0 in Release on 14 December 2026 was as follows.
+
+| Policy | 100 jobs (ms) | 1,000 jobs (ms) | Events at 1,000 | Segments at 1,000 | Virtual ticks at 1,000 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FCFS | 0.146 | 2.456 | 10,000 | 1,999 | 5,995 |
+| SJF | 0.187 | 9.360 | 10,000 | 1,999 | 5,995 |
+| SRTF | 0.258 | 16.443 | 10,000 | 1,999 | 5,995 |
+| RR | 0.313 | 7.067 | 22,432 | 5,551 | 7,771 |
+| Priority | 0.211 | 9.998 | 10,000 | 1,999 | 5,995 |
+| Preemptive priority | 0.237 | 17.021 | 10,016 | 1,999 | 5,995 |
+
+The 1,000 jobs need 4,996 CPU ticks under every policy. RR makes 2,775
+handoffs here, compared with 999 for each other policy. Ranked policies
+scan a long ready queue, and preemptive policies recheck switch targets.
+These timings depend on the workload, compiler and machine. The virtual
+ticks and event counts are deterministic. The earlier timer benchmark
+measures a different workload.

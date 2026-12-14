@@ -3,7 +3,7 @@
 KERNELX is a single-threaded discrete-event simulator. A tick is a unit of
 virtual time. Processing an event changes virtual time directly to its timestamp,
 so an idle interval does not require a loop over empty ticks. The kernel never
-reads a wall clock. Only the standalone benchmark measures elapsed time.
+reads a wall clock. Only the benchmark harnesses measure wall time.
 
 ## Clock and events
 
@@ -16,7 +16,7 @@ Each `SimulationEvent` holds a nonnegative timestamp, a positive 64-bit unsigned
 insertion sequence and a tagged `Payload`. The original alternatives are
 `ProcessArrival{pid}`, `TimerInterrupt{}`, `IoRequest{pid}` and `IoCompleted{pid}`.
 Every PID must be positive. The process subsystem also uses ProcessEvent,
-ContextSwitchCompleted, CpuDispatch and CpuSliceEnded. These model virtual
+ContextSwitchCompleted, CpuDispatch, CpuSliceEnded, SchedulingPoint and QuantumExpired. These model virtual
 processes. No host process creation or physical I/O occurs.
 
 ## Scheduling rules
@@ -66,9 +66,11 @@ optional related PID. Other payloads drive timed actions directly.
 | ProcessCreated | The manager has allocated a New PCB, possibly for a future arrival. |
 | ProcessArrival → ProcessAdmitted | Arrival transitions New to Ready. Admission records queue entry. |
 | ContextSwitchStarted → ContextSwitchCompleted → CpuDispatch | Reserve the target, advance through the configured delay, then restore and start the selected process. |
-| ProcessDispatched | Record the new owner. The owner has a pending CpuSliceEnded deadline. |
+| ProcessDispatched | Record the new owner. The owner has a pending CPU deadline. |
+| SchedulingPoint | Charge elapsed work and make one policy decision after queued same-tick triggers. |
+| QuantumExpired | Deliver the RR timer interrupt, mark expiry and request a scheduling point. |
 | CpuSliceEnded | Charge elapsed CPU time and perform the planned I/O request or natural exit. |
-| ProcessPreempted | The old endpoint was cancelled and the PID returned to the queue tail. |
+| ProcessPreempted | The old endpoint was consumed or cancelled and the PID returned to the queue tail. |
 | IoRequest → ProcessBlocked | Record a block, save context and schedule the completion. A child wait also emits ProcessBlocked. |
 | IoCompleted → ProcessUnblocked | The completion checks the blocked PID and deadline, then readies the process. Child exit can also unblock a parent. |
 | ProcessTerminated | An exit, kill or rejection has closed the PCB. Matching parent waits are released. |
@@ -81,6 +83,33 @@ delivered. An idle CPU with ready work makes its next selection inside a kernel
 handler. When several actions share a timestamp, sequence order still wins.
 The [process model](PROCESS_MANAGEMENT.md) specifies tie cases, time accounting,
 kill behavior and the simplified calls.
+
+## CPU scheduling at a shared timestamp
+
+The [six scheduling policies](CPU_SCHEDULING.md) preserve the heap order
+(time, sequence). The scheduler does not assign event-type priorities.
+For a workload submitted before the run, the following rules apply.
+
+1. The first eligible trigger requests one SchedulingPoint at the current tick.
+   Older queued events run first. The manager accounts elapsed CPU work once
+   at each delivery. Subsequent events at the same tick add zero CPU time.
+2. Arrivals and I/O completions append in delivery order. A preloaded arrival
+   precedes a dynamically booked wakeup at the same tick. A natural endpoint
+   closes its slice. Completion and I/O take precedence over equal quantum
+   lengths because the CPU books only one endpoint.
+3. RR requeues the expired owner at the decision point, after those arrivals
+   and wakeups. SRTF and preemptive priority can displace a running process
+   only on strict improvement. Premature interruption cancels its old endpoint.
+4. An idle selection reserves the winner. During overhead no CPU time accrues.
+   At switch completion the preemptive ranked policies can redirect using
+   the updated queue, including arrivals already queued for that tick.
+   CpuDispatch removes the actual recipient from Ready. A zero-cost switch
+   follows the same sequence with no elapsed ticks.
+
+A command inserted while stepping joins the sequence at the time it is
+submitted. It cannot change earlier decisions retroactively. A pause timer
+and RR expiry are distinct payloads. The legacy process demo keeps its
+immediate selector, so its original event order remains reproducible.
 
 ## Dispatch
 

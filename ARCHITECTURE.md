@@ -25,7 +25,14 @@ flowchart TD
     Logger --> Event
     Dispatcher --> Handlers["Typed callbacks"]
     Handlers --> Manager
-    Manager -.-> Policy["Scheduling policies"]
+    CLI["Scheduling CLI"] --> Run["simulate and compare"]
+    Run --> Manager
+    Manager --> Scheduler["Scheduler"]
+    Scheduler --> Policy["ISchedulingPolicy"]
+    Run --> Analysis["Gantt chart and metrics"]
+    Analysis --> CPU
+    Analysis --> Table
+    Analysis --> Logger
     Table -.-> Memory["Memory manager"]
     State -.-> Snapshot["SnapshotManager"]
 ```
@@ -72,20 +79,38 @@ edge from callbacks represents delivery, not another owning reference.
 The original standalone kernel demo still uses its own independent engine.
 The process demo is a separate executable using the same library. See
 [process management](PROCESS_MANAGEMENT.md) for state rules, examples and
-the interface reserved for scheduling policies.
+the existing selector interface.
+
+## CPU scheduling
+
+The [scheduling module](engine/include/scheduler) uses the same manager
+for each algorithm. The manager owns an optional Scheduler. The scheduler
+owns one policy and the decision trace. The policy reads the live ready IDs
+and PCB fields. It has no clock, queue, mutable PCB access or event loop.
+
+| Component | Responsibility |
+| --- | --- |
+| ISchedulingPolicy | Define the ranking key, interruption rule and optional timer period. The shared scan resolves ties by ready order. |
+| Scheduler | Compare the best ready candidate with an owner or reservation and record the values behind the decision. |
+| ProcessManager | Coalesce decision points, update state and request CPU operations. Preserve legacy selection for clients without a Scheduler. |
+| ContextSwitchManager | Track execution progress and maintain a single live CPU deadline for a block, completion or quantum. |
+| gantt_chart and measure | Read CPU slices, kernel events and PCB transitions without changing execution. |
+| simulate and compare | Create fresh simulations from the same immutable jobs, run within an event budget and return owned results. |
+
+The [policy guide](CPU_SCHEDULING.md) and [measurement conventions](SCHEDULING_METRICS.md)
+cover the public API. The native CLI prints results directly. The dashboard
+will consume engine outputs in a later milestone.
 
 ## Planned subsystems
 
 | Component | Responsibility |
 | --- | --- |
-| Scheduler | Select runnable processes according to an explicit policy. |
 | MemoryManager | Manage mappings, frames, TLB entries and replacement state. |
 | SnapshotManager | Capture and restore complete kernel and domain state, including pending work and sequence counters. |
-| MetricsCollector | Derive metrics from transitions and virtual durations without affecting ordering. |
 
 ## Source layout
 
-- `engine/include/{core,events,process}/` defines public interfaces. Implementations mirror them under `engine/src/`.
-- `engine/src/demo.cpp` registers kernel scenario handlers and `engine/src/process_demo.cpp` drives process management. `engine/tests/` and `engine/benchmarks/` link the same library.
+- `engine/include/{core,events,process,scheduler}/` defines public interfaces. Implementations mirror them under `engine/src/`.
+- `engine/src/demo.cpp` registers kernel scenario handlers and `engine/src/process_demo.cpp` drives process management. `engine/src/schedule.cpp` accepts scheduling experiments. `engine/tests/` and `engine/benchmarks/` link the same library.
 - `frontend/src/` contains the dashboard, setup guide and UI preferences. It currently has no connection to the native library.
 - `docs/ENGINE_INTERFACE.md` is a future contract. The browser service and WASM bindings remain unimplemented.
