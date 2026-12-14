@@ -13,6 +13,8 @@ add_library(kernelx_engine STATIC
     src/events/EventQueue.cpp
     src/events/EventDispatcher.cpp
     src/events/EventLogger.cpp
+    src/events/ProcessEvents.cpp
+    src/process/ContextSwitchManager.cpp
     src/process/ProcessTable.cpp
     src/process/ReadyQueue.cpp
 )

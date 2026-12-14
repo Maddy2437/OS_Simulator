@@ -1,5 +1,6 @@
 #pragma once
 #include "core/SimulationClock.hpp"
+#include "events/ProcessEvents.hpp"
 #include <variant>
 
 namespace kernelx {
@@ -20,7 +21,8 @@ struct IoCompleted {
     int pid{};
     bool operator==(const IoCompleted&) const = default;
 };
-using Payload = std::variant<ProcessArrival, TimerInterrupt, IoRequest, IoCompleted>;
+using Payload = std::variant<ProcessArrival, TimerInterrupt, IoRequest, IoCompleted,
+                             ProcessEvent, ContextSwitchCompleted, CpuDispatch, CpuSliceEnded>;
 
 class SimulationEvent {
 public:

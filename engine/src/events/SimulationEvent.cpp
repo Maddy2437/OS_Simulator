@@ -8,7 +8,7 @@ SimulationEvent::SimulationEvent(Tick timestamp, Sequence sequence, Payload payl
     if (sequence == 0) throw std::invalid_argument("sequence zero is reserved");
     std::visit([](const auto& data) {
         if constexpr (requires { data.pid; }) {
-            if (data.pid <= 0) throw std::invalid_argument("process ID must be positive");
+            if (static_cast<int>(data.pid) <= 0) throw std::invalid_argument("process ID must be positive");
         }
     }, payload_);
 }

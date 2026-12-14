@@ -78,6 +78,13 @@ ProcessControlBlock& ProcessTable::insert(ProcessConfig config, Tick at, std::op
     return it->second;
 }
 
+void ProcessTable::validate_io_completion(ProcessId pid, Tick at) const {
+    const auto& pcb = rows_.at(pid);
+    if (pcb.state != ProcessState::Blocked || pcb.io_due != at || !pcb.pending_wakeup) {
+        throw std::logic_error("no matching I/O completion");
+    }
+}
+
 void ProcessTable::transition(ProcessControlBlock& pcb, Cause cause, Tick now) {
     const auto next = next_state(pcb.state, cause);
     pcb.transitions.push_back({now, pcb.state, next, cause});

@@ -12,6 +12,10 @@ struct PrintPayload {
     void operator()(kernelx::IoCompleted completion) const {
         std::cout << "IoCompleted(P" << completion.pid << ')';
     }
+    void operator()(const kernelx::ProcessEvent& event) const { std::cout << to_string(event.kind); }
+    void operator()(kernelx::ContextSwitchCompleted) const { std::cout << "ContextSwitchCompleted"; }
+    void operator()(kernelx::CpuDispatch) const { std::cout << "CpuDispatch"; }
+    void operator()(kernelx::CpuSliceEnded) const { std::cout << "CpuSliceEnded"; }
     void operator()(kernelx::TimerInterrupt) const { std::cout << "TimerInterrupt"; }
 };
 }

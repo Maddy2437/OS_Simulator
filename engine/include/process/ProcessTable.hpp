@@ -56,6 +56,8 @@ struct ProcessControlBlock {
     std::optional<Tick> last_dispatch;
     std::optional<Tick> completion;
     std::optional<Tick> io_due;
+    bool planned_io_issued = false;
+    std::optional<std::uint64_t> pending_wakeup; // Arrival or I/O sequence, only while pending.
     std::optional<ProcessId> waiting_for;
     std::vector<Transition> transitions;
     std::vector<std::size_t> event_indices;
@@ -67,6 +69,7 @@ struct ProcessControlBlock {
 class ProcessTable {
 public:
     [[nodiscard]] const ProcessControlBlock& at(ProcessId pid) const { return rows_.at(pid); }
+    void validate_io_completion(ProcessId pid, Tick at) const;
     [[nodiscard]] const auto& entries() const noexcept { return rows_; }
     [[nodiscard]] std::size_t size() const noexcept { return rows_.size(); }
 
