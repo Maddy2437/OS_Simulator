@@ -37,6 +37,7 @@ private:
 class PhysicalMemory {
 public:
     explicit PhysicalMemory(MemoryConfig config);
+    [[nodiscard]] std::uint64_t page_size() const noexcept { return config_.page_size; }
     [[nodiscard]] PhysicalSnapshot snapshot() const { return frames_.snapshot(); }
     [[nodiscard]] PhysicalAddress resolve(FrameId frame, std::uint64_t offset, FrameOwner expected) const;
 private:

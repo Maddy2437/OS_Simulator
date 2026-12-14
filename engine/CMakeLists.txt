@@ -26,6 +26,8 @@ add_library(kernelx_engine STATIC
     src/scheduler/Simulation.cpp
     src/memory/MemoryTypes.cpp
     src/memory/PhysicalMemory.cpp
+    src/memory/PageTable.cpp
+    src/memory/AddressTranslator.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)

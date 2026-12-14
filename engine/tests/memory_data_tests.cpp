@@ -1,4 +1,4 @@
-#include "memory/PhysicalMemory.hpp"
+#include "memory/AddressTranslator.hpp"
 #include <gtest/gtest.h>
 #include <limits>
 
@@ -83,6 +83,70 @@ TEST(MemoryFrames, InvalidIdentifiersDoubleAllocationAndWrongOwnersAreRejected) 
     frames.release(FrameId{0}, first);
     EXPECT_THROW(frames.release(FrameId{0}, first), std::logic_error);
     EXPECT_FALSE(frames.owner(FrameId{0}));
+}
+TEST(MemoryPageTable, ReservationMappingAndReleasePreservePermissions) {
+    PageTable table{4, 3};
+    const VirtualPage vpn{3};
+    const Permissions read_only{true, false, false};
+    EXPECT_FALSE(table.contains(vpn));
+    table.reserve(vpn, read_only);
+    EXPECT_FALSE(table.at(vpn).present());
+    table.map(vpn, FrameId{0});
+    EXPECT_EQ(table.at(vpn), (PageTableEntry{FrameId{0}, read_only}));
+    table.protect(vpn, {false, false, true});
+    EXPECT_TRUE(table.at(vpn).permissions.execute);
+    table.unmap(vpn);
+    EXPECT_FALSE(table.at(vpn).present());
+    EXPECT_TRUE(table.at(vpn).permissions.execute);
+    table.release(vpn);
+    EXPECT_TRUE(table.entries().empty());
+}
+
+TEST(MemoryPageTable, InvalidPagesMissingEntriesAndDuplicateMappingsFail) {
+    PageTable table{2, 2};
+    const VirtualPage vpn{1};
+    EXPECT_THROW(table.reserve(VirtualPage{2}, {}), std::out_of_range);
+    EXPECT_THROW((void)table.at(vpn), std::out_of_range);
+    EXPECT_THROW(table.map(vpn, FrameId{1}), std::out_of_range);
+    table.reserve(vpn, {});
+    EXPECT_THROW(table.reserve(vpn, {}), std::logic_error);
+    EXPECT_THROW(table.unmap(vpn), std::logic_error);
+    EXPECT_THROW(table.map(vpn, FrameId{2}), std::out_of_range);
+    table.map(vpn, FrameId{1});
+    EXPECT_THROW(table.map(vpn, FrameId{0}), std::logic_error);
+    EXPECT_THROW(table.release(vpn), std::logic_error);
+    EXPECT_EQ(table.at(vpn).frame, FrameId{1});
+}
+
+TEST(MemoryPageTable, PartialLastPageUsesExactByteLimit) {
+    VirtualAddressSpace small{first.pid, MemoryConfig{}, 257};
+    EXPECT_EQ(small.table().page_count(), 2u);
+    EXPECT_TRUE(small.valid(VirtualAddress{256}));
+    EXPECT_FALSE(small.valid(VirtualAddress{257}));
+    EXPECT_EQ(small.snapshot().unmapped, 2u);
+    EXPECT_THROW((void)(VirtualAddressSpace{ProcessId{}, MemoryConfig{}, 0}), std::invalid_argument);
+}
+
+TEST(MemoryPageTable, LargestByteCountHasNoRoundingOverflow) {
+    VirtualAddressSpace huge{first.pid, MemoryConfig{64, 64, 1, max_bytes, max_bytes}, max_bytes};
+    EXPECT_EQ(huge.table().page_count(), max_bytes);
+    EXPECT_TRUE(huge.valid(VirtualAddress{max_bytes - 1}));
+    EXPECT_FALSE(huge.valid(VirtualAddress{max_bytes}));
+    EXPECT_TRUE(huge.table().entries().empty());
+}
+
+TEST(MemoryPageTable, InvalidAddressIsDistinctFromMissingMappingAndMissingSpace) {
+    AddressSpaces spaces;
+    MemoryConfig c;
+    PhysicalMemory ram{c};
+    spaces.try_emplace(first.pid, first.pid, c, 5);
+    auto read = [&](ProcessId pid, VirtualAddress address) {
+        return AddressTranslator::translate(spaces, ram, pid, address, AccessType::Read, 42);
+    };
+    EXPECT_EQ(read(first.pid, VirtualAddress{5}).status, TranslationStatus::InvalidAddress);
+    EXPECT_EQ(read(first.pid, VirtualAddress{4}).status, TranslationStatus::Unmapped);
+    EXPECT_EQ(read(other.pid, VirtualAddress{0}).status, TranslationStatus::InvalidSpace);
+    EXPECT_FALSE(read(other.pid, VirtualAddress{0}).physical);
 }
 } // namespace
 } // namespace kernelx
