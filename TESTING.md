@@ -19,15 +19,46 @@ To skip the GoogleTest dependency, configure a separate build with
 or pass `-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=/absolute/path/to/googletest` pointing
 to the unpacked source.
 
+## Coverage
+
+The native test executable contains 40 cases in nine suites. Day 1's 19 cases
+remain unchanged in `engine/tests/core_tests.cpp`. The additional tests live in
+`dispatcher_tests.cpp` and `kernel_tests.cpp` in the same directory.
+
 | Suite | Cases | Checks |
 | --- | ---: | --- |
-| Clock | 5 | Start, relative/absolute movement, reset, invalid movement, overflow |
-| Event | 2 | Sequence, payload type, PID and timestamp validation |
-| Queue | 5 | Size, empty reads, order, stable ties, failed insertion, reset |
-| Engine | 7 | Idle state, scheduling, step, drain, history, past and present, reset, determinism |
+| Clock | 5 | Starts at zero, relative and absolute time, reset, invalid movement, overflow |
+| Event | 3 | Typed payloads, IDs, timestamps and PID validation including I/O |
+| Queue | 7 | Empty and size, ordering, invalid inserts, unique IDs, reset and volume |
+| Engine | 7 | Day 1 API, stepping, run, history, reset and repeatability |
+| Dispatcher | 5 | Routing, registration, missing handlers, self-removal and errors |
+| Lifecycle | 9 | Valid and invalid controls, reentrancy, pause boundaries, exception isolation and recovery |
+| Logging | 1 | Execution order, metadata, outcomes, bounds and reset |
+| Execution | 2 | Same-tick follow-ups, bounded self-scheduling at the maximum tick |
+| Determinism | 1 | Repeated dynamic workloads across three execution modes |
 
-The determinism case compares three runs of 500 events across 17 ticks against
-an independently stable-sorted reference. This is a correctness check, not a benchmark.
+### Determinism checks
+
+- Three runs of 500 arrivals over 17 ticks match an independent stable sort.
+- The 100,000-event queue test inserts groups of ten at descending timestamps
+  and verifies every timestamp and insertion ID against a formula.
+- Twelve runs begin with 100 arrivals over 11 ticks. Handlers add 100 same-tick
+  requests and 100 later completions. Full execution, single steps and batches
+  of seven followed by resume produce identical records. Every run ends in
+  Completed at tick 12 with 300 attempts and zero pending events.
+- A handler that enqueues a follow-up, requests pause and throws must leave
+  Failed with the original exception, one failed record and the remaining work
+  unexecuted. Reset is required. A second test covers nonstandard exceptions.
+
+Run just the focused cases with
+`ctest --test-dir build-Debug -R 'Determinism|RepeatedWorkload|ReverseTimestamps|Followups' --output-on-failure`.
+
+The Day 2 verification also ran the entire test binary under GCC AddressSanitizer
+and UndefinedBehaviorSanitizer. This environment prevented LeakSanitizer from
+running during test discovery. Leak detection was disabled for both discovery
+and execution, so leak checking remains unverified. See the [daily log](DAILY_LOG.md)
+for the exact invocation. Performance runs use an uninstrumented Release build
+as described in [BENCHMARKS.md](BENCHMARKS.md).
 
 ## Browser checks
 

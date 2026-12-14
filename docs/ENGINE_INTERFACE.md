@@ -21,7 +21,8 @@ step result could be
 {"v":1,"id":"b","ok":true,"state":{"now":"2","pending":0,"historySize":1},"event":{"at":"2","sequence":"1","payload":{"type":"ProcessArrival","pid":2}}}
 ```
 
-A timer payload is `{"type":"TimerInterrupt"}`. A successful schedule returns
+Other payloads use `{"type":"TimerInterrupt"}`, `{"type":"IoRequest","pid":2}`
+or `{"type":"IoCompleted","pid":2}`. A successful schedule returns
 the assigned sequence. Step processes at most one event. An empty step returns
 `event: null` and unchanged state. Run returns a processed count and the new
 history range. Reset clears the run, including the history cursor. A read-only
@@ -30,6 +31,12 @@ state request resynchronizes the UI after loading.
 ```json
 {"v":1,"id":"c","ok":false,"error":{"code":"PAST_EVENT","message":"Cannot schedule before the current tick."}}
 ```
+
+The Day 2 native API also exposes status, an attempts count and per-event
+outcomes. The adapter should expose these with one-based execution order.
+Bounded runs should yield to the UI between batches. A handler failure can change
+state before the exception is raised. Return the Failed state and log delta in that
+case and require reset. Only input rejection leaves the previous state untouched.
 
 The adapter validates versions, payload tags, integers and bounds, and translates
 native exceptions into stable errors such as INVALID_INPUT, PAST_EVENT and OVERFLOW.

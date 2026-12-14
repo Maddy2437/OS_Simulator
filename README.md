@@ -7,13 +7,13 @@ The simulator models OS decisions in virtual time. It does not execute processes
 
 [Repository](https://github.com/Maddy2437/OS_Simulator) · [Milestone status](PROJECT_STATUS.md) · [Architecture](ARCHITECTURE.md) · [Test guide](TESTING.md)
 
-### What works on Day 1
+### What works on Day 2
 
-- **Native core** — an integer virtual clock, two typed event payloads, deterministic ordering, single-event stepping, run-to-empty, history and reset.
-- **Dashboard** — a responsive overview, setup guide, navigable module previews and an empty event log. The browser explicitly shows the engine as disconnected.
-- **Tests** — GoogleTest coverage for the native API and an optional Playwright smoke test for the production dashboard.
+- **Native kernel** — monotonic virtual time, typed callbacks, deterministic scheduling, step, bounded runs, pause, resume, reset and inspectable execution outcomes.
+- **Dashboard** — responsive module previews and setup help. The browser remains disconnected from the native engine.
+- **Verification** — 40 GoogleTest cases, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
 
-The goal is to let students follow why an OS makes a decision and engineers inspect the C++ behind it. Process control blocks, six CPU policies, paging, TLB and replacement algorithms, time travel, WebAssembly, benchmarks and public deployment are planned. No API key or application server is required.
+The goal is to let students follow OS decisions and engineers inspect the C++ behind them. Process control blocks, CPU policies, paging, TLB and replacement algorithms, time travel, WebAssembly and deployment are planned. No API key or application server is required.
 
 ### Try the native demo
 
@@ -28,15 +28,28 @@ ctest --test-dir build --output-on-failure
 ./build/engine/kernelx_demo
 ```
 
-The demo schedules three events, drains the queue and prints the resulting history.
+The demo schedules four events out of timestamp order. An arrival handler creates an I/O request and the request handler schedules a completion. The first timer requests a pause and the demo resumes.
 
 ```text
-t=0 #1 ProcessArrival(P1)
-t=2 #2 ProcessArrival(P2)
-t=5 #3 TimerInterrupt
+Paused at t=5 with 2 pending
+1 t=0 #3 ProcessArrival(P1) [Handled]
+2 t=2 #4 ProcessArrival(P2) [Handled]
+3 t=3 #5 IoRequest(P1) [Handled]
+4 t=5 #2 TimerInterrupt [Handled]
+5 t=8 #1 TimerInterrupt [Handled]
+6 t=8 #6 IoCompleted(P1) [Handled]
+Completed at t=8 with 6 events and 1 I/O completion(s)
 ```
 
-The first field is virtual time. The second is the insertion ID. Try changing the arrival at tick 2 to tick 5 in [the demo](engine/src/demo.cpp) and rebuilding. It will precede the timer because it was scheduled first. No real processes are created.
+Compare the last two rows. The timer and completion are both due at tick 8. The timer was inserted first (ID 1), so it runs before the completion (ID 6). The first number on each row is the execution order. The ID after `#` is the insertion order. See [the scenario](engine/src/demo.cpp) and [scheduling rules](SIMULATION_MODEL.md).
+
+### Run the benchmark
+
+```bash
+cmake -S . -B build-Release -DCMAKE_BUILD_TYPE=Release -DKERNELX_BUILD_BENCHMARKS=ON
+cmake --build build-Release --target kernelx_benchmark --parallel 4
+./build-Release/engine/kernelx_benchmark
+```
 
 ### Open the dashboard
 
