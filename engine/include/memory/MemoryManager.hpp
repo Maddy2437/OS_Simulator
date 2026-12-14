@@ -83,6 +83,7 @@ public:
     [[nodiscard]] MemorySnapshot snapshot() const;
 
 private:
+    friend class StateCodec;
     friend class ProcessManager;
     MemoryManager(SimulationEngine& engine, MemoryConfig config);
     MemoryKind create_space(ProcessId pid, std::uint64_t bytes);

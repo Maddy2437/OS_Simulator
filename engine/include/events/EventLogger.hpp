@@ -22,6 +22,7 @@ public:
     [[nodiscard]] const std::vector<SimulationEvent>& events() const noexcept { return events_; }
 
 private:
+    friend class StateCodec;
     friend class SimulationEngine;
     void begin(const SimulationEvent& event);
     void finish(EventOutcome outcome) noexcept { outcomes_.back() = outcome; }

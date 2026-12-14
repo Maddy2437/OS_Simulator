@@ -27,6 +27,7 @@ public:
     [[nodiscard]] const auto& entries() const noexcept { return entries_; }
     [[nodiscard]] std::uint64_t page_count() const noexcept { return pages_; }
 private:
+    friend class StateCodec;
     friend class AddressTranslator;
     void validate(VirtualPage vpn) const;
     std::uint64_t pages_;
@@ -52,6 +53,7 @@ public:
     [[nodiscard]] const PageTable& table() const noexcept { return table_; }
     [[nodiscard]] SpaceSnapshot snapshot() const;
 private:
+    friend class StateCodec;
     friend class MemoryManager;
     friend class AddressTranslator;
     ProcessId pid_;

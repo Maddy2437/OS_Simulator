@@ -15,6 +15,7 @@ public:
     void reset();
 
 private:
+    friend class StateCodec;
     struct Later {
         bool operator()(const SimulationEvent& a, const SimulationEvent& b) const noexcept;
     };

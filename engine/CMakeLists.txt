@@ -37,6 +37,9 @@ add_library(kernelx_engine STATIC
     src/memory/MemoryAccess.cpp
     src/memory/PageFaultHandler.cpp
     src/memory/PagingExperiment.cpp
+    src/debugger/StateSerializer.cpp
+    src/debugger/StateRestorer.cpp
+    src/debugger/SnapshotValidation.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)
@@ -92,6 +95,7 @@ if(BUILD_TESTING)
         tests/replacement_policy_tests.cpp
         tests/paging_integration_tests.cpp
         tests/paging_trace_tests.cpp
+        tests/snapshot_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)

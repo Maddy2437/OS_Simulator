@@ -47,6 +47,7 @@ public:
     void reset() noexcept;
 
 private:
+    friend class StateCodec;
     std::size_t capacity_;
     std::uint64_t sequence_ = 0;
     std::map<FrameOwner, TlbLine> lines_;

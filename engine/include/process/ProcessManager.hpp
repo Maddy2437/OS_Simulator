@@ -42,6 +42,7 @@ public:
     [[nodiscard]] const ProcessControlBlock& get(ProcessId pid) const { return table_.at(pid); }
 
 private:
+    friend class StateCodec;
     void check_command() const;
     ProcessId insert(ProcessConfig config, Tick at, std::optional<ProcessId> parent);
     ProcessControlBlock& active(ProcessId pid);

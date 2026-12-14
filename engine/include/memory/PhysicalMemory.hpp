@@ -44,6 +44,7 @@ public:
     [[nodiscard]] PhysicalAddress resolve(FrameId frame, std::uint64_t offset, FrameOwner expected) const;
 private:
     friend class MemoryManager;
+    friend class StateCodec;
     MemoryConfig config_;
     FrameAllocator frames_;
 };

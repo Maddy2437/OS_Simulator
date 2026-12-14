@@ -36,6 +36,7 @@ public:
     }
 
 private:
+    friend class StateCodec;
     void execute_next();
 
     SimulationClock clock_;

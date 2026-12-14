@@ -78,6 +78,7 @@ public:
     [[nodiscard]] std::size_t size() const noexcept { return rows_.size(); }
 
 private:
+    friend class StateCodec;
     friend class ProcessManager;
     ProcessControlBlock& insert(ProcessConfig config, Tick at, std::optional<ProcessId> parent);
     ProcessControlBlock& edit(ProcessId pid) { return rows_.at(pid); }

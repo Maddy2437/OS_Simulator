@@ -32,6 +32,7 @@ public:
     void expired(Tick now, ProcessId pid);
 
 private:
+    friend class StateCodec;
     SchedulingAlgorithm algorithm_;
     std::unique_ptr<ISchedulingPolicy> policy_;
     std::vector<Decision> decisions_;

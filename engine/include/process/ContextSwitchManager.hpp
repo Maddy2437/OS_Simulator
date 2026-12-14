@@ -26,6 +26,7 @@ public:
     }
 
 private:
+    friend class StateCodec;
     friend class ProcessManager;
     void select(SimulationEngine& engine, ProcessId pid);
     void finish_switch(SimulationEngine& engine, ProcessId reserved, ProcessId recipient);
