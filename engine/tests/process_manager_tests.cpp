@@ -118,6 +118,7 @@ TEST(Processes, KillRunningProcessReleasesCpuAndCancelsEndpoint) {
     os.terminate(a);
     EXPECT_EQ(os.get(a).completion, 4);
     EXPECT_EQ(os.get(a).remaining, 96);
+    ASSERT_TRUE(os.step());
     EXPECT_EQ(os.cpu().target(), b);
     os.run();
     EXPECT_EQ(os.get(b).first_dispatch, 5);
@@ -172,6 +173,7 @@ TEST(Dispatch, CancelInFlightSwitchAndReplaceTarget) {
     ASSERT_EQ(os.cpu().target(), b);
     os.terminate(b);
     EXPECT_FALSE(os.get(b).first_dispatch);
+    ASSERT_TRUE(os.step());
     EXPECT_EQ(os.cpu().target(), c);
     os.run();
     EXPECT_EQ(times(os, ProcessKind::ContextSwitchCancelled), (std::vector<Tick>{2}));
@@ -256,6 +258,22 @@ TEST(Dispatch, ReadOnlySelectorMustReturnAnEligiblePid) {
     EXPECT_THROW(os.terminate(a), std::logic_error);
     os.reset();
     EXPECT_EQ(os.table().size(), 0u);
+}
+
+TEST(Dispatch, SelectorFailureAfterExternalPreemptionFailsClosed) {
+    ProcessManager os(0, [](const ReadyQueue& ready, const ProcessTable&, Tick now) {
+        if (now > 0) throw std::runtime_error("selection failed");
+        return ready.entries().front();
+    });
+    auto a = os.create({"a", 4});
+    os.pause_at(1);
+    os.run();
+    os.preempt(a);
+    EXPECT_THROW(os.resume(), std::runtime_error);
+    EXPECT_EQ(os.kernel().status(), SimulationStatus::Failed);
+    EXPECT_TRUE(os.ready().contains(a));
+    EXPECT_FALSE(os.cpu().running());
+    EXPECT_THROW(os.create({"b", 2}), std::logic_error);
 }
 
 TEST(Dispatch, DeadlineOverflowStopsBeforeAssigningCpu) {

@@ -6,7 +6,10 @@ namespace kernelx {
 ProcessManager::ProcessManager(Tick switch_cost, ReadySelector selector)
     : cpu_(switch_cost), selector_(std::move(selector)) {
     auto& handlers = engine_.dispatcher();
-    handlers.register_handler<ProcessEvent>([this](const auto& e) { observe(e.pid); });
+    handlers.register_handler<ProcessEvent>([this](const auto& e) {
+        observe(e.pid);
+        try_dispatch();
+    });
     handlers.register_handler<ProcessArrival>([this](auto e) {
         const ProcessId pid{e.pid};
         observe(pid);
@@ -104,6 +107,9 @@ void ProcessManager::make_ready(ProcessControlBlock& pcb, Cause cause) {
 }
 
 void ProcessManager::try_dispatch() {
+    // An external command emits a same-tick notice. Select inside its handler so
+    // selector failures and switch deadline errors always stop the kernel.
+    if (engine_.status() != SimulationStatus::Running) return;
     if (cpu_.running() || cpu_.target() || ready_.empty()) return;
     const auto pid = selector_ ? selector_(ready_, table_, engine_.now()) : ready_.entries().front();
     if (!ready_.contains(pid)) throw std::logic_error("selector returned a non-ready PID");
