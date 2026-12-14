@@ -10,6 +10,7 @@ struct PrintEvent {
         if (auto related = e.related()) std::cout << " (related P" << number(*related) << ')';
     }
     void operator()(ProcessArrival e) const { std::cout << "ProcessArrival P" << e.pid; }
+    void operator()(MemoryEvent e) const { std::cout << to_string(e.kind); }
     void operator()(SchedulingPoint) const { std::cout << "SchedulingPoint"; }
     void operator()(QuantumExpired e) const {
         std::cout << "QuantumExpired P" << number(e.pid);

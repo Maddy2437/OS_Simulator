@@ -14,6 +14,7 @@ add_library(kernelx_engine STATIC
     src/events/EventDispatcher.cpp
     src/events/EventLogger.cpp
     src/events/ProcessEvents.cpp
+    src/events/MemoryEvents.cpp
     src/process/ContextSwitchManager.cpp
     src/process/ProcessTable.cpp
     src/process/ProcessManager.cpp
@@ -28,6 +29,8 @@ add_library(kernelx_engine STATIC
     src/memory/PhysicalMemory.cpp
     src/memory/PageTable.cpp
     src/memory/AddressTranslator.cpp
+    src/memory/MemoryStatistics.cpp
+    src/memory/MemoryManager.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)

@@ -1,11 +1,11 @@
 #pragma once
-#include "process/ProcessId.hpp"
+#include "events/MemoryEvents.hpp"
 #include <optional>
 #include <string_view>
 
 namespace kernelx {
 // Facts share an envelope. Commands that drive the CPU have their own dispatcher slots.
-enum class ProcessKind {
+enum class ProcessKind : std::uint8_t {
     ProcessCreated, ProcessAdmitted, ProcessDispatched, ProcessPreempted,
     ProcessBlocked, ProcessUnblocked, ProcessTerminated, ContextSwitchStarted,
     ContextSwitchCancelled, ProcessForked, ProgramReplaced, ChildWait
@@ -16,9 +16,12 @@ enum class ProcessKind {
 struct ProcessEvent {
     ProcessId pid{};
     ProcessKind kind{};
+    // Creation and termination commit both lifecycle changes in one notification.
+    std::optional<MemoryKind> space_change{};
     ProcessEvent() = default;
-    ProcessEvent(ProcessId id, ProcessKind type, std::optional<ProcessId> other = {})
-        : pid(id), kind(type), related_(other.value_or(ProcessId{})) {}
+    ProcessEvent(ProcessId id, ProcessKind type, std::optional<ProcessId> other = {},
+                 std::optional<MemoryKind> change = {})
+        : pid(id), kind(type), space_change(change), related_(other.value_or(ProcessId{})) {}
     [[nodiscard]] std::optional<ProcessId> related() const noexcept {
         if (related_ == ProcessId{}) return std::nullopt;
         return related_;

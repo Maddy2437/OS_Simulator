@@ -2,6 +2,7 @@
 #include "process/ContextSwitchManager.hpp"
 #include "process/ReadyQueue.hpp"
 #include "scheduler/Scheduler.hpp"
+#include "memory/MemoryManager.hpp"
 #include <functional>
 
 namespace kernelx {
@@ -10,8 +11,9 @@ using ReadySelector = std::function<ProcessId(const ReadyQueue&, const ProcessTa
 
 class ProcessManager {
 public:
-    explicit ProcessManager(Tick switch_cost = 0, ReadySelector selector = {});
-    explicit ProcessManager(Scheduler scheduler, Tick switch_cost = 0);
+    explicit ProcessManager(Tick switch_cost = 0, ReadySelector selector = {}, MemoryConfig config = {});
+    explicit ProcessManager(MemoryConfig config) : ProcessManager(0, {}, config) {}
+    explicit ProcessManager(Scheduler scheduler, Tick switch_cost = 0, MemoryConfig config = {});
     ProcessId create(ProcessConfig config, std::optional<Tick> arrival = {});
     void terminate(ProcessId pid);
     void preempt(ProcessId pid);
@@ -30,6 +32,8 @@ public:
     std::size_t resume() { return engine_.resume(); }
     void reset();
 
+    [[nodiscard]] MemoryManager& memory() noexcept { return memory_; }
+    [[nodiscard]] const MemoryManager& memory() const noexcept { return memory_; }
     [[nodiscard]] const auto& scheduler() const noexcept { return scheduler_; }
     [[nodiscard]] const SimulationEngine& kernel() const noexcept { return engine_; }
     [[nodiscard]] const ProcessTable& table() const noexcept { return table_; }
@@ -43,7 +47,8 @@ private:
     ProcessControlBlock& active(ProcessId pid);
     void observe(ProcessId pid);
     void charge_cpu();
-    void emit(ProcessId pid, ProcessKind kind, std::optional<ProcessId> related = {});
+    void emit(ProcessId pid, ProcessKind kind, std::optional<ProcessId> related = {},
+              std::optional<MemoryKind> space_change = {});
     void make_ready(ProcessControlBlock& pcb, Cause cause);
     void try_dispatch();
     void request_decision();
@@ -63,5 +68,6 @@ private:
     bool decision_pending_ = false;
     bool expired_ = false;
     SimulationEngine engine_;
+    MemoryManager memory_;
 };
 } // namespace kernelx

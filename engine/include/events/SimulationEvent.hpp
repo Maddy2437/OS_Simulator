@@ -23,7 +23,13 @@ struct IoCompleted {
 };
 using Payload = std::variant<ProcessArrival, TimerInterrupt, IoRequest, IoCompleted,
                              ProcessEvent, ContextSwitchCompleted, CpuDispatch, CpuSliceEnded,
-                             SchedulingPoint, QuantumExpired>;
+                             SchedulingPoint, QuantumExpired, MemoryEvent>;
+
+[[nodiscard]] inline std::optional<MemoryKind> memory_kind(const Payload& payload) noexcept {
+    if (const auto* e = std::get_if<MemoryEvent>(&payload)) return e->kind;
+    if (const auto* e = std::get_if<ProcessEvent>(&payload)) return e->space_change;
+    return {};
+}
 
 class SimulationEvent {
 public:

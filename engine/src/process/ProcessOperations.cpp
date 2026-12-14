@@ -16,7 +16,9 @@ ProcessId ProcessManager::fork(ProcessId parent) {
 
 void ProcessManager::exec(ProcessId pid, ProcessConfig replacement) {
     auto& caller = active(pid);
+    (void)memory_.config().limit_for(replacement.memory_bytes);
     cpu_.replace_program(engine_, caller, std::move(replacement));
+    memory_.replace_space(pid, caller.program.memory_bytes);
     if (scheduler_ && scheduler_->preemptive() && !ready_.empty()) request_decision();
 }
 

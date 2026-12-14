@@ -3,9 +3,14 @@
 #include <utility>
 
 namespace kernelx {
-ProcessManager::ProcessManager(Tick switch_cost, ReadySelector selector)
-    : cpu_(switch_cost), selector_(std::move(selector)) {
+ProcessManager::ProcessManager(Tick switch_cost, ReadySelector selector, MemoryConfig config)
+    : cpu_(switch_cost), selector_(std::move(selector)), memory_(engine_, config) {
     auto& handlers = engine_.dispatcher();
+    handlers.register_handler<MemoryEvent>([this](const auto& e) {
+        // Invalid-space accesses can refer to a PID that has no PCB.
+        if (table_.entries().contains(e.subject)) observe(e.subject);
+        else charge_cpu();
+    });
     handlers.register_handler<ProcessEvent>([this](const auto& e) {
         observe(e.pid);
         try_dispatch();
@@ -43,7 +48,8 @@ ProcessManager::ProcessManager(Tick switch_cost, ReadySelector selector)
     });
 }
 
-ProcessManager::ProcessManager(Scheduler scheduler, Tick switch_cost) : ProcessManager(switch_cost) {
+ProcessManager::ProcessManager(Scheduler scheduler, Tick switch_cost, MemoryConfig config)
+    : ProcessManager(switch_cost, {}, config) {
     scheduler_.emplace(std::move(scheduler));
     cpu_.quantum_ = scheduler_->quantum();
     engine_.dispatcher().register_handler<SchedulingPoint>([this](auto) {
@@ -71,6 +77,7 @@ void ProcessManager::pause_at(Tick timestamp) {
 
 void ProcessManager::reset() {
     engine_.reset();
+    memory_.reset();
     table_ = ProcessTable{};
     ready_.clear();
     cpu_ = ContextSwitchManager(cpu_.overhead());
@@ -90,8 +97,9 @@ void ProcessManager::observe(ProcessId pid) {
     table_.edit(pid).event_indices.push_back(engine_.log().size() - 1);
 }
 
-void ProcessManager::emit(ProcessId pid, ProcessKind kind, std::optional<ProcessId> related) {
-    engine_.schedule(engine_.now(), ProcessEvent{pid, kind, related});
+void ProcessManager::emit(ProcessId pid, ProcessKind kind, std::optional<ProcessId> related,
+                          std::optional<MemoryKind> space_change) {
+    engine_.schedule(engine_.now(), ProcessEvent{pid, kind, related, space_change});
 }
 
 ProcessId ProcessManager::create(ProcessConfig config, std::optional<Tick> arrival) {
@@ -101,8 +109,10 @@ ProcessId ProcessManager::create(ProcessConfig config, std::optional<Tick> arriv
 
 ProcessId ProcessManager::insert(ProcessConfig config, Tick at, std::optional<ProcessId> parent) {
     if (at < engine_.now()) throw std::invalid_argument("arrival in the past");
+    (void)memory_.config().limit_for(config.memory_bytes);
     auto& pcb = table_.insert(std::move(config), at, parent);
-    emit(pcb.pid, ProcessKind::ProcessCreated, parent);
+    const auto created = memory_.create_space(pcb.pid, pcb.program.memory_bytes);
+    emit(pcb.pid, ProcessKind::ProcessCreated, parent, created);
     pcb.pending_wakeup = engine_.schedule(at, ProcessArrival{number(pcb.pid)});
     return pcb.pid;
 }
@@ -235,7 +245,8 @@ void ProcessManager::terminate(ProcessId pid) {
 void ProcessManager::finish(ProcessControlBlock& pcb, Cause cause, bool at_endpoint) {
     if (pcb.state == ProcessState::Terminated) throw std::logic_error("already terminated");
     if (cpu_.target() == pcb.pid) cpu_.cancel_switch(engine_);
-    emit(pcb.pid, ProcessKind::ProcessTerminated);
+    const auto destroyed = memory_.destroy_space(pcb.pid);
+    emit(pcb.pid, ProcessKind::ProcessTerminated, {}, destroyed);
     if (cpu_.running() == pcb.pid) {
         cpu_.stop(engine_, pcb, at_endpoint || expired_);
         expired_ = false;
