@@ -1,8 +1,6 @@
 #include "process/ProcessManager.hpp"
 #include "scheduler/Simulation.hpp"
 #include <gtest/gtest.h>
-#include <algorithm>
-#include <limits>
 
 namespace kernelx {
 namespace {
