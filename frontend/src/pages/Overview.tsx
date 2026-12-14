@@ -1,67 +1,167 @@
-import { ArrowRight, ArrowUpRight, Cable, ChevronRight, SquareTerminal, Terminal, Unplug } from 'lucide-react'
-import { Processor } from '../components/Processor'
-import { useWorkspace } from '../store/workspace'
-import { modules } from './modules'
+import { Activity, Cpu, Database, HardDrive, Layers3, ListTree, MemoryStick, Zap } from 'lucide-react'
+import { patch, useCaps, useStateView } from '../store/workspace'
+import { Empty, Link, Panel, percent, pid, Pid } from '../components/common'
+import { Gantt } from '../components/Gantt'
+import { ProcessTable } from './Processes'
+import { Frames } from './Memory'
 
-export function EventLog({ expanded = false }: { expanded?: boolean }) {
+function Gauge({ value }: { value: number }) {
   return (
-    <section className="log panel">
-      <div className="log-heading flex items-center justify-between">
-        <h2 className="flex items-center gap-2.5"><SquareTerminal size={19}/>Event log</h2>
-        {!expanded && <a className="text-link" href="#events">View log <ArrowRight/></a>}
-      </div>
-      <div className="empty flex flex-col items-center text-center">
-        <Unplug size={24}/>
-        <h3>No events yet</h3>
-        <p>Events will appear here when the simulation engine is connected.</p>
-      </div>
-    </section>
+    <svg className="gauge" viewBox="0 0 44 44" aria-hidden="true">
+      <circle cx="22" cy="22" r="18" stroke="#2c3238" />
+      <circle
+        cx="22"
+        cy="22"
+        r="18"
+        stroke="currentColor"
+        pathLength="100"
+        strokeDasharray={value + ' 100'}
+        strokeLinecap="round"
+      />
+    </svg>
   )
 }
-
 export function Overview() {
-  const openGuide = useWorkspace(state => state.setGuide)
+  const s = useStateView(),
+    caps = useCaps()
+  const m = s.memory
+  const distribution = ['New', 'Ready', 'Running', 'Blocked', 'Terminated']
+    .map((state) => state + ' ' + s.processes.filter((p) => p.state === state).length)
+    .join(' · ')
+  const blocked = s.processes.filter((p) => p.state === 'Blocked').length
+  const recent = s.events.slice(Math.max(0, s.position - 5), s.position).reverse()
+  const cards = [
+    {
+      show: caps.scheduling,
+      title: 'CPU utilization',
+      icon: Cpu,
+      value: percent(s.metrics.utilization),
+      gauge: s.metrics.utilization,
+      info: s.running ? 'Running ' + pid(s.running) : s.target ? 'Switch to ' + pid(s.target) : 'CPU idle',
+    },
+    {
+      show: caps.memory,
+      title: 'Physical memory',
+      icon: MemoryStick,
+      value: percent(m.utilization),
+      gauge: m.utilization,
+      info: m.occupied + ' / ' + m.total + ' frames',
+    },
+    {
+      show: caps.processes,
+      title: 'Processes',
+      icon: Layers3,
+      value: s.processes.length,
+      info: s.ready.length + ' ready  ·  ' + blocked + ' blocked',
+    },
+    {
+      show: caps.memory,
+      title: 'Page faults',
+      icon: Zap,
+      value: m.faults,
+      info: m.evictions + ' evictions  ·  ' + m.writes + ' write-backs',
+    },
+  ]
   return (
     <>
-      <section className="hero panel">
-        <Processor/>
-        <div className="hero-copy relative">
-          <div className="eyebrow flex items-center gap-2"><Terminal size={16}/> ENGINE STATUS</div>
-          <h2>Simulation engine</h2>
-          <p>The C++ engine runs locally. WebAssembly integration is planned for a future build.</p>
-          <button className="primary" onClick={() => openGuide(true)}>Native setup guide <ArrowRight/></button>
-        </div>
-      </section>
-      <section className="modules">
-        <h2>Simulation modules</h2>
-        <div className="module-grid grid gap-4">
-          {modules.map(({ id, label, icon: Icon, summary }) => (
-            <a href={'#' + id} className="module panel" key={id}>
-              <div className="flex items-center justify-between">
-                <div className="module-icon"><Icon size={21}/></div>
-                <ArrowUpRight className="arrow" size={17}/>
-              </div>
-              <h3>{label}</h3>
-              <p>{summary}</p>
-            </a>
+      <div className="cards">
+        {cards
+          .filter((x) => x.show)
+          .map(({ title, icon: Icon, value, info, gauge }) => (
+            <section key={title} className="panel metric">
+              <h2>
+                <Icon />
+                {title}
+              </h2>
+              <strong>{value}</strong>
+              <p>{info}</p>
+              {gauge !== undefined && <Gauge value={gauge} />}
+              {title === 'Processes' && (
+                <div
+                  className="distribution"
+                  tabIndex={0}
+                  title={distribution}
+                  aria-label={distribution}
+                  role="img"
+                >
+                  {s.processes.map((p) => (
+                    <i key={p.pid} className={p.state} />
+                  ))}
+                </div>
+              )}
+            </section>
           ))}
-        </div>
-      </section>
-      <EventLog/>
+      </div>
+      {caps.scheduling && <Gantt compact />}
+      <div className="split">
+        {caps.processes && (
+          <Panel title="Processes" icon={Layers3} actions={<Link to="processes">Explore</Link>}>
+            <ProcessTable compact />
+          </Panel>
+        )}
+        {caps.memory && (
+          <Panel title="Memory map" icon={HardDrive} actions={<Link to="memory">Inspect</Link>}>
+            <Frames compact />
+            <div className="footline row">
+              <span className="row">
+                <Database /> TLB hit rate
+              </span>
+              <b>{m.hits + m.misses ? percent(m.hitRatio * 100) : '—'}</b>
+              <small className="push">
+                {m.hits} hits · {m.misses} misses
+              </small>
+            </div>
+          </Panel>
+        )}
+      </div>
+      <div className="split">
+        {caps.events && (
+          <Panel title="Recent events" icon={ListTree} actions={<Link to="events">View all</Link>}>
+            {recent.length ? (
+              recent.map((e) => (
+                <a
+                  key={e.position}
+                  className="event row"
+                  href="#events"
+                  onClick={() => patch({ event: e.position })}
+                >
+                  <small>#{e.sequence}</small>
+                  <b>{e.type}</b>
+                  <Pid id={e.pid} />
+                  <small className="push">t = {e.time}</small>
+                </a>
+              ))
+            ) : (
+              <Empty>No events recorded yet.</Empty>
+            )}
+          </Panel>
+        )}
+        {caps.scheduling && (
+          <Panel title="Scheduler decisions" icon={Activity} actions={<Link to="debugger">Debug</Link>}>
+            <Decisions limit={3} />
+          </Panel>
+        )}
+      </div>
     </>
   )
 }
-
-export function ModulePreview({ id }: { id: string }) {
-  const module = modules.find(item => item.id === id)!
-  const Icon = module.icon
-  return (
-    <section className="panel detail">
-      <div className="module-icon"><Icon/></div>
-      <h2>Planned module</h2>
-      <p>{module.detail}</p>
-      <p className="flex items-center gap-2"><Cable size={16}/> Browser engine disconnected</p>
-      <a className="text-link" href="#overview">Back to overview <ChevronRight/></a>
-    </section>
+export function Decisions({ limit = 50 }: { limit?: number }) {
+  const s = useStateView()
+  const choices = s.events
+    .slice(0, s.position)
+    .flatMap((e) => e.decisions.map((d) => ({ ...d, time: e.time })))
+    .slice(-limit)
+    .reverse()
+  return choices.length ? (
+    <div className="decisions">
+      {choices.map((d, i) => (
+        <div key={i} className="row">
+          <small>t = {d.time}</small>
+          <p>{d.reason}</p>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <Empty>No scheduler decisions yet.</Empty>
   )
 }

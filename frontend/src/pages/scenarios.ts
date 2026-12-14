@@ -147,6 +147,11 @@ export function validate(s: Scenario) {
     if (!within(j.ioAfter, 0, j.burst - 1) || (j.ioAfter && !within(j.ioDuration, 1, 100)))
       return 'I/O must start inside the CPU burst and last 1–100 ticks. Set the start to 0 to disable it.'
   }
+  for (const [i, r] of s.accesses.entries()) {
+    if (!within(r.at, 0, 1000) || !within(r.address, 0, 65535))
+      return 'Reference ' + (i + 1) + ' needs a tick from 0 to 1000 and an address from 0 to 65535.'
+    if (i && r.at < s.accesses[i - 1].at) return 'Enter memory references in nondecreasing tick order.'
+  }
   if (s.accesses.some((a) => !within(a.pid, 1, s.jobs.length)))
     return 'A memory reference needs a removed process.'
 }

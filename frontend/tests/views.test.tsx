@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { App } from '../src/App'
+import { patch, useWorkspace } from '../src/store/workspace'
+import { SimulationService } from '../src/services/simulation'
+import { scenarios } from '../src/pages/scenarios'
+import { createSession } from './wasm'
+import type { Session, State, Capabilities } from '../src/services/types'
+
+let native: Session
+let caps: Capabilities
+let state: State
+beforeAll(async () => {
+  native = await createSession()
+  const service = new SimulationService(async (cmd) => native.request(cmd.op, cmd))
+  caps = await service.initialize()
+  state = await service.loadScenario(scenarios[0], 24)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+})
+afterAll(() => native?.delete())
+beforeEach(() => {
+  history.replaceState(null, '', '#overview')
+  patch({
+    ...useWorkspace.getInitialState(),
+    phase: 'ready',
+    config: scenarios[0],
+    state,
+    caps,
+    error: undefined,
+  })
+})
+afterEach(cleanup)
+function view(hash: string) {
+  history.replaceState(null, '', '#' + hash)
+  render(<App />)
+}
+test('navigation follows the workspace links', async () => {
+  view('overview')
+  const nav = screen.getByRole('navigation')
+  await userEvent.click(within(nav).getByText('Process Explorer'))
+  expect(await screen.findByRole('heading', { name: 'Process table' })).toBeTruthy()
+})
+test('process selection reveals the correct PCB and execution', async () => {
+  view('processes')
+  await userEvent.click(screen.getByRole('button', { name: 'Inspect P2 renderer' }))
+  expect(screen.getByRole('heading', { name: 'P2 · renderer' })).toBeTruthy()
+  expect(screen.getByText('State transitions')).toBeTruthy()
+  expect(screen.getByText('CPU execution')).toBeTruthy()
+})
+test('workload validates RR and hides the quantum for other policies', () => {
+  view('scheduling')
+  fireEvent.change(screen.getByLabelText('Quantum'), { target: { value: '0' } })
+  expect(screen.getByRole('alert').textContent).toContain('quantum')
+  expect(screen.getByRole('button', { name: 'Apply workload' }).hasAttribute('disabled')).toBe(true)
+  fireEvent.change(screen.getByLabelText('Quantum'), { target: { value: '3' } })
+  fireEvent.change(screen.getByLabelText('Scheduling algorithm'), { target: { value: 'sjf' } })
+  expect(screen.queryByLabelText('Quantum')).toBeNull()
+})
+test('chart widths and keyboard detail use exact engine intervals', () => {
+  view('overview')
+  const bar = screen.getByRole('button', { name: 'P1 · [0, 3) · 3 ticks' })
+  expect(bar.style.width).toBe('12.5%')
+  fireEvent.focus(bar)
+  expect(screen.getByText('P1 · [0, 3) · 3 ticks')).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /Switch P/ })).toHaveLength(6)
+})
+test('memory displays physical ownership and reserved permissions', () => {
+  view('memory')
+  expect(screen.getByRole('button', { name: /Frame 0 · P1 · VPN 0 · dirty/ })).toBeTruthy()
+  expect(screen.getAllByText('R W -').length).toBeGreaterThan(0)
+  expect(screen.getByLabelText('Virtual byte address')).toBeTruthy()
+})
+test('combined event filters and sequence sorting', () => {
+  view('events')
+  fireEvent.change(screen.getByLabelText('Process ID'), { target: { value: 'P2' } })
+  fireEvent.change(screen.getByLabelText('Event type'), { target: { value: 'MemoryAccess' } })
+  fireEvent.change(screen.getByLabelText('From tick'), { target: { value: '24' } })
+  fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'reverse' } })
+  expect(screen.getAllByRole('row')).toHaveLength(2)
+  expect(screen.getByRole('table').textContent).toContain('physical 1320')
+  fireEvent.change(screen.getByLabelText('To tick'), { target: { value: '1' } })
+  expect(screen.getByText('No events match these filters.')).toBeTruthy()
+})
+test('debugger uses execution positions and validates seeks', () => {
+  view('debugger')
+  expect(screen.getByRole('slider').getAttribute('max')).toBe(String(state.position))
+  fireEvent.change(screen.getByLabelText('Event position'), { target: { value: '300' } })
+  expect(screen.getByRole('button', { name: 'Seek event' }).hasAttribute('disabled')).toBe(true)
+  expect(screen.getByRole('button', { name: 'Create checkpoint' })).toBeTruthy()
+})
+test('empty and offline states do not expose stale metrics', () => {
+  patch({ state: undefined, phase: 'offline', error: 'Module unavailable' })
+  view('overview')
+  expect(screen.getByRole('alert').textContent).toContain('Module unavailable')
+  expect(screen.queryByText('75%')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Play' }).hasAttribute('disabled')).toBe(true)
+})
+test('capability flags suppress unsupported inspection', () => {
+  patch({ caps: { ...caps, memory: false } })
+  view('memory')
+  expect(screen.getByText(/does not support/)).toBeTruthy()
+  expect(screen.queryByText('Translate')).toBeNull()
+})
+
+test('the trace editor validates event order before changing sessions', async () => {
+  view('scheduling')
+  fireEvent.click(screen.getByText(/Timed memory references/))
+  fireEvent.change(screen.getByLabelText('Reference tick 1'), { target: { value: '99' } })
+  expect(screen.getByRole('alert').textContent).toContain('tick order')
+  fireEvent.change(screen.getByLabelText('Reference tick 1'), { target: { value: '1' } })
+  fireEvent.click(screen.getByText('Add reference'))
+  expect(screen.getByLabelText('Reference address 31')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})

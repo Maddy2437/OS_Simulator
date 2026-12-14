@@ -138,3 +138,33 @@ test('long workload spans batches and retains every event once', async () => {
   expect(end.metrics.cpu).toBe(240)
   expect(end.metrics.completed).toBe(6)
 })
+
+test('custom references are replayed including permission faults and context switches', async () => {
+  const s = {
+    ...scenarios[2],
+    overhead: 1,
+    jobs: [job('a', 2, 3), job('b', 3, 2)],
+    accesses: [
+      { pid: 1, at: 2, address: 555, access: 'Write' as const },
+      { pid: 1, at: 3, address: 555, access: 'Execute' as const },
+    ],
+  }
+  await service.loadScenario(s)
+  const end = await service.run()
+  expect(end.segments.map((x) => x.kind)).toEqual(['Idle', 'CPU', 'Switch', 'CPU'])
+  expect(end.memory.references[0]).toMatchObject({ physical: 43, vpn: 2, offset: 43 })
+  expect(end.memory.references[1]).toMatchObject({ physical: null, status: 'PermissionDenied' })
+  expect(end.events.filter((e) => e.type === 'PermissionViolation')).toHaveLength(1)
+  await service.seek(0)
+  expect((await service.run()).events).toEqual(end.events)
+})
+
+test('back-to-back replacement supersedes a running scenario', async () => {
+  await service.loadScenario(scenarios[0])
+  const run = service.run(undefined, () => 2)
+  const fresh = service.loadScenario(debug)
+  await run
+  const loaded = await fresh
+  expect(await service.getCurrentState()).toEqual(loaded)
+  expect(service.getEventHistory()).toHaveLength(0)
+})
