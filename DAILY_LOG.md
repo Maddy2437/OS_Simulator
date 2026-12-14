@@ -71,3 +71,95 @@ The handoff commit contains this log, README instructions, testing guide and
 `git log -1 --format=%H -- DAILY_LOG.md` on the Day 1 checkout.
 
 Day 2 has not started. Continue from main after a separate implementation prompt.
+
+## Day 2 · 14 December 2026 · Discrete-event kernel
+
+### Baseline
+
+Inspected all engine headers, sources, tests, CMake files and Day 1 documentation.
+The working tree was clean on main. `git fetch origin main` confirmed local and
+remote at `1a910fc1f5623ce4de8835b573d8fc41738906ee`. Reconfigured and rebuilt
+Debug and Release, ran CTest and the original three-event demo in both, and ran
+`npm run build` in frontend. Each native configuration passed 19/19 tests and
+the original demos matched at ticks 0, 2 and 5. The frontend build passed.
+No Day 1 defect blocked work. The missing dispatcher, lifecycle and outcomes
+were the planned extensions. The clock and queue needed no implementation changes.
+
+### Implementation
+
+- Extended the payload variant with validated I/O requests and completions.
+  Registered callbacks can remove themselves and enqueue follow-ups.
+- Added the six-state lifecycle and a shared execution loop for step, run, bounded
+  batches and resume. Pause takes effect between events. Invalid reentry is rejected.
+- Preserved the read-only history API and added indexed records with order,
+  outcome and typed metadata. An escaping exception records failure and blocks
+  execution until reset. The callback failure test covers pending follow-ups.
+- Reworked the demo and frontend guide to illustrate generated events and a
+  same-tick tie. No OS process manager or browser simulation was added.
+- Added 21 GoogleTest cases and the opt-in `kernelx_benchmark` target.
+  Resolved a compiler warning in the self-removal test by bracing the assertion.
+
+### Verification
+
+Ran the [Debug and Release commands](TESTING.md), enabling
+`-DKERNELX_BUILD_BENCHMARKS=ON` in Release. Both CTest runs reported
+**100% tests passed, 0 tests failed out of 40**. The original 19 cases remain.
+Twelve repetitions of a dynamic workload yielded identical records across
+full, single-step and batched execution, all completing at tick 12 with 300
+events. The reverse-order queue test verified 100,000 events. Debug, Release
+and tests-off demos matched exactly. A fresh Release export from published
+commit `804760d` passed 40/40 tests and reproduced the demo with cached GoogleTest.
+
+```text
+Paused at t=5 with 2 pending
+1 t=0 #3 ProcessArrival(P1) [Handled]
+2 t=2 #4 ProcessArrival(P2) [Handled]
+3 t=3 #5 IoRequest(P1) [Handled]
+4 t=5 #2 TimerInterrupt [Handled]
+5 t=8 #1 TimerInterrupt [Handled]
+6 t=8 #6 IoCompleted(P1) [Handled]
+Completed at t=8 with 6 events and 1 I/O completion(s)
+```
+
+The initial sanitizer build reached discovery, where LeakSanitizer failed in
+the traced environment. Rebuilding and executing with leak detection disabled
+passed all 40 cases using AddressSanitizer and UndefinedBehaviorSanitizer.
+Leak checking remains unverified. The following reproduces the successful run
+with the unpacked GoogleTest sources from the Debug build.
+
+```bash
+cmake -S . -B build-sanitize -DCMAKE_BUILD_TYPE=Debug \
+  -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST="$PWD/build-Debug/_deps/googletest-src" \
+  -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie" \
+  -DCMAKE_EXE_LINKER_FLAGS="-no-pie"
+ASAN_OPTIONS=detect_leaks=0 cmake --build build-sanitize --target kernelx_tests -j3
+ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./build-sanitize/engine/kernelx_tests
+```
+
+Ran `./build-Release/engine/kernelx_benchmark` through 1,000,000 events.
+Checked all four [benchmark rows](BENCHMARKS.md) against the emitted CSV.
+The largest preloaded run took 295.778 ms at the median of five trials.
+Ran `npm run build` again in frontend. TypeScript passed, Vite transformed
+2,237 modules and the existing Playwright smoke script passed at 1440, 1024,
+390 and 320 pixels wide using the isolated Chromium executable.
+
+### Publication and handoff
+
+Reviewed changed paths and diffs, checked whitespace and scanned for common
+credential patterns and build artifacts. The CLI remained signed out.
+Authenticated GitHub Git operations used non-forced expected-head updates
+on the existing repository. Local and remote trees matched for each commit.
+An independent fetch confirmed the new code descends from the Day 1 tip.
+
+| Main commit | Change |
+| --- | --- |
+| `66f3e1e` | Typed handlers, safe removal and I/O payloads |
+| `73c0547` | Lifecycle, event records, demo and setup guide |
+| `a0004d6` | Lifecycle, stress and determinism coverage |
+| `804760d` | Standalone benchmark |
+| `297ebb7` | Model, architecture, tests and measured performance |
+
+This handoff adds the current status and daily entry. On the Day 2 checkout,
+`git log -1 --format=%H -- DAILY_LOG.md` resolves the handoff commit.
+Day 3 has not started. The next prompt covers process management as outlined
+in [PROJECT_STATUS.md](PROJECT_STATUS.md).
