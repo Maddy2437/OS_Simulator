@@ -35,7 +35,7 @@ flowchart TD
     Analysis --> Logger
     Manager --> Memory["MemoryManager"]
     Memory --> Engine
-    State -.-> Snapshot["SnapshotManager"]
+    Debugger["DebuggerController"] --> Manager
 ```
 
 ## Ownership and execution
@@ -153,15 +153,43 @@ owner holds the associated details. Only the kernel schedules work and
 advances time. See [event ordering](SIMULATION_MODEL.md) for the
 combined lifecycle notifications and access trace.
 
-## Planned subsystems
+## Time-travel debugger
 
-| Component | Responsibility |
-| --- | --- |
-| SnapshotManager | Capture and restore complete kernel and domain state, including pending work and sequence counters. |
+The [native debugger](TIME_TRAVEL_DEBUGGER.md) owns a private running
+ProcessManager and a store of immutable checkpoints. Its read-only view
+prevents unrecorded edits to the live run. A branch edit is explicit and
+keeps its original future accessible. The serializer and restorer are the
+two directions of StateCodec, implemented in separate translation units.
+
+```mermaid
+flowchart TD
+    D["DebuggerController"] --> SM["SnapshotManager"]
+    D --> R["EventReplayer"]
+    D --> T["Timeline"]
+    SM --> S["StateSerializer"]
+    S -->|Capture| V["SimulationSnapshot"]
+    V --> X["StateRestorer"]
+    V --> F["StateDiff"]
+    X -->|New owner| P["ProcessManager"]
+    R -->|One dispatch| P
+    P --> K["SimulationEngine"]
+    K --> L["EventLogger"]
+    L --> H["ExecutionHistory"]
+    H -->|Check replay| R
+    H --> T
+    SM -->|Checkpoints| T
+```
+
+The [snapshot model](SNAPSHOT_DESIGN.md) holds the pending heap and its
+sequence counter alongside process, CPU and memory state. Histories use
+immutable blocks. Restoring rebinds the dispatcher and cached PTE references
+to a new owner. The debugger consumes the same event records and Gantt
+builder as the native simulator. The [replay model](REPLAY_MODEL.md)
+specifies how a branch preserves previous dispatches and replays edits.
 
 ## Source layout
 
-- `engine/include/{core,events,process,scheduler,memory}/` defines public interfaces. Implementations mirror them under `engine/src/`.
-- `engine/src/demo.cpp` registers kernel scenario handlers and `engine/src/process_demo.cpp` drives process management. `engine/src/schedule.cpp` accepts scheduling experiments. `engine/src/memory_demo.cpp` exercises manual paging on a scheduled workload. `engine/src/paging.cpp` prints demand paging experiments. `engine/tests/` and `engine/benchmarks/` link the same library.
+- `engine/include/{core,events,process,scheduler,memory,debugger}/` defines public interfaces. Implementations mirror them under `engine/src/`.
+- `engine/src/demo.cpp` registers kernel scenario handlers and `engine/src/process_demo.cpp` drives process management. `engine/src/schedule.cpp` accepts scheduling experiments. `engine/src/memory_demo.cpp` exercises manual paging on a scheduled workload. `engine/src/paging.cpp` prints demand paging experiments. `engine/src/debugger_demo.cpp` verifies the five debugger experiments. `engine/tests/` and `engine/benchmarks/` link the same library.
 - `frontend/src/` contains the dashboard, setup guide and UI preferences. It currently has no connection to the native library.
 - `docs/ENGINE_INTERFACE.md` is a future contract. The browser service and WASM bindings remain unimplemented.

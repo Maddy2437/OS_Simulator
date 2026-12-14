@@ -25,7 +25,7 @@ to the unpacked source.
 
 ## Coverage
 
-The native test executable contains 172 cases in 39 suites. Day 1's 19 cases
+The native test executable contains 200 cases in 44 suites. Day 1's 19 cases
 remain unchanged in `engine/tests/core_tests.cpp`. The 21 Day 2 additions live in
 `dispatcher_tests.cpp` and `kernel_tests.cpp` in the same directory.
 
@@ -188,6 +188,41 @@ including zero. An independent list-based model checks before and after
 frames, victims, write-backs, physical bytes, cache outcomes, totals
 and printed ratios across 300 policy runs and 19,200 reference rows.
 
+### Day 7 coverage
+
+Run the 28 debugger tests independently of the previous 172 cases.
+
+```bash
+ctest --test-dir build-Release -R '^(Snapshot|Debugger|ReplayIntegration)' --output-on-failure
+./build-Release/engine/kernelx_debugger_demo
+```
+
+| Suite | Cases | Checks |
+| --- | ---: | --- |
+| Snapshot | 8 | Empty, ready and completed states, rejected captures, six CPU policies, fork, wait, exec, cache rebinding, corrupt state, pending requests and Optimal cursor |
+| Debugger | 11 | Metadata, automatic and manual checkpoints, every backward boundary, same-tick seek, history filters, divergent replay, bounds, budget and immutable blocks |
+| DebuggerBranch | 3 | Independent futures, nested edits, root edits, cancellation, invalid edits and exact branch selection |
+| DebuggerDiff | 2 | Reversed and identical comparisons, CPU segments, frame ownership, process creation and termination, dirty bits and TLB remapping |
+| ReplayIntegration | 4 | Native execution at each position, long memory histories, failed-step recovery, cancellation and next insertion ID |
+
+The [snapshot tests](engine/tests/snapshot_tests.cpp) independently restore
+every event boundary for scheduling scenario F and the three paging policies.
+They destroy the original TLB owner before a restored cache hit and verify
+that only the destination PTE changes. Deliberately inconsistent images
+must be rejected.
+
+The [debugger tests](engine/tests/debugger_tests.cpp) repeat each of the 18
+CPU and replacement policy combinations from initial and intermediate
+snapshots. They compare full state, recorded metadata, Gantt segments and
+scheduling metrics. The [integration tests](engine/tests/replay_integration_tests.cpp)
+also step an ordinary process manager alongside the debugger. A 210-access
+workload checks 207 evictions and 104 dirty write-backs across nonsequential
+seeks near immutable block and directory boundaries.
+
+The [demo](TIME_TRAVEL_DEBUGGER.md) exits nonzero on failed restoration,
+undo, replay or branch checks. See [checkpoint measurements](BENCHMARKS.md)
+for the 1,000, 10,000 and 100,000-event comparisons.
+
 ### Kernel determinism checks
 
 - Three runs of 500 arrivals over 17 ticks match an independent stable sort.
@@ -204,7 +239,7 @@ and printed ratios across 300 policy runs and 19,200 reference rows.
 Run just the focused cases with
 `ctest --test-dir build-Debug -R 'Determinism|RepeatedWorkload|ReverseTimestamps|Followups' --output-on-failure`.
 
-Day 2 through Day 6 verification also ran the entire test binary under GCC AddressSanitizer
+Day 2 through Day 7 verification also ran the entire test binary under GCC AddressSanitizer
 and UndefinedBehaviorSanitizer. This environment prevented LeakSanitizer from
 running during test discovery. Leak detection was disabled for both discovery
 and execution, so leak checking remains unverified. See the [daily log](DAILY_LOG.md)

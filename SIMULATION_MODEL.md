@@ -86,7 +86,7 @@ kill behavior and the simplified calls.
 
 ## Memory events
 
-The [memory operations](MEMORY_MANAGEMENT.md) follow the process
+The immediate [memory operations](MEMORY_MANAGEMENT.md) follow the process
 command model. An operation changes state synchronously and queues facts
 at the current integer tick. The normal insertion sequence orders them
 behind older work at that tick. A paused run stays paused. Use step,
@@ -118,6 +118,17 @@ The detail index is local to the run. Copy details together with events
 before reset. The index refers to immutable data and has no scheduling
 role. Memory operations never create a second clock or queue. A rejected
 mapping or exhausted allocation emits no successful mapping notification.
+
+### Scheduled memory requests
+
+`MemoryManager::schedule_access` queues AccessRequested at a specified
+tick in the existing heap. Its immutable detail carries the VA and access
+type. The event envelope carries the PID. At dispatch, the handler accounts
+for elapsed CPU time and executes the existing memory access pipeline.
+MemoryAccess and other result notices are queued at the same tick with
+later insertion IDs. Only the request executes the operation. Invalid or
+terminated PIDs produce the normal InvalidSpace fault. Negative or past
+times, nonpositive IDs and invalid access types are rejected on submission.
 
 ### Demand and TLB notices
 
@@ -259,11 +270,29 @@ No changes to captured handler state are rolled back. Execution and scheduling
 are blocked until reset. If allocating a log record fails, the queue and clock
 are untouched and execution also stops in Failed.
 
-## Reproducibility and future replay
+## Historical execution and replay
 
-Equal commands, initial callback state and deterministic handlers give equal
-results. Reset keeps registrations and their captured data. Restore external
-handler state separately before repeating a workload. History alone cannot
-reconstruct pending work. Future replay needs a snapshot of time, pending events,
-next sequence, policies, domain state and a history cursor, plus ordered inputs.
-Snapshot restoration and time travel remain planned.
+[Time travel](TIME_TRAVEL_DEBUGGER.md) operates at stable event boundaries.
+The debugger owns a configured, unexecuted process scenario. Its initial
+checkpoint contains all queued inputs, including arrivals, timers and
+scheduled memory requests. One step executes one kernel event with all
+its synchronous changes. Follow-ups still on the heap are pending.
+
+The live EventLogger always ends at the execution cursor. Position zero
+precedes tick-zero dispatches. At position n the first n kernel records
+are visible. A separate read-only branch projection preserves the recorded
+future, with decisions and transitions derived from each actual dispatch.
+A timestamp search includes all recorded events at that tick. An insertion
+ID search identifies one exact dispatch, even across same-tick events
+and gaps caused by cancellation.
+
+A seek creates a new manager from the nearest earlier or equal checkpoint,
+then executes the remaining events through the usual dispatcher. The
+ordinary clock stays monotonic within every forward run. A mismatch raises
+an error and cannot append a second future to the original recording.
+Typed edits create a branch. See [snapshot validation](SNAPSHOT_DESIGN.md)
+and [replay boundaries](REPLAY_MODEL.md) for details.
+
+The standalone kernel still allows arbitrary callbacks. Reset preserves
+their registrations but cannot reconstruct external captured state. The
+debugger supports the built-in process dispatcher and scheduling policies.

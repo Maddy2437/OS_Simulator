@@ -128,3 +128,79 @@ scan a long ready queue, and preemptive policies recheck switch targets.
 These timings depend on the workload, compiler and machine. The virtual
 ticks and event counts are deterministic. The earlier timer benchmark
 measures a different workload.
+
+## Day 7 · Time-travel costs
+
+Run the [debugger benchmark](engine/benchmarks/debugger_benchmark.cpp) with
+a C++20 Release build. It prints CSV. A replay mismatch fails the run.
+
+```bash
+cmake -S . -B build-Release -DCMAKE_BUILD_TYPE=Release -DKERNELX_BUILD_BENCHMARKS=ON
+cmake --build build-Release --target kernelx_debugger_benchmark --parallel 4
+./build-Release/engine/kernelx_debugger_benchmark
+```
+
+Two CPU-bound processes run Round Robin with quantum 2 and switch cost 1.
+Each has a 200,000-tick burst. Four scheduled accesses exercise two frames,
+a four-entry TLB and LRU replacement early in the run. Each measurement
+stops at the specified event count. Longer runs mainly grow CPU and kernel
+history. These timings do not predict a large process table or a large
+pending queue.
+
+### Recorded results
+
+Measured on 14 December 2026 with GCC 14.2.0, CMake 3.31.6 and Release
+optimization on a shared Linux x86-64 environment. Wall-clock measurements
+are external to the simulation. The event counts and state checks are
+deterministic. Timings vary with host load.
+
+| Events | Interval | Snapshots | Est. MiB | Capture µs | Manual µs | Restore µs | Suffix µs | Full replay ms | Diff µs |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 10 | 101 | 0.73 | 17.42 | 2.11 | 94.78 | 2.32 | 0.18 | 9.87 |
+| 1,000 | 50 | 21 | 0.21 | 14.72 | 1.86 | 43.48 | 7.15 | 0.17 | 9.96 |
+| 1,000 | 100 | 11 | 0.14 | 13.41 | 1.75 | 43.62 | 12.70 | 0.13 | 9.67 |
+| 10,000 | 10 | 1001 | 8.55 | 163.03 | 2.86 | 449.89 | 10.10 | 1.67 | 91.19 |
+| 10,000 | 50 | 201 | 2.30 | 138.69 | 2.51 | 461.88 | 13.21 | 1.34 | 87.04 |
+| 10,000 | 100 | 101 | 1.50 | 120.57 | 2.64 | 404.24 | 19.74 | 1.36 | 86.92 |
+| 100,000 | 10 | 10001 | 111.10 | 2595.50 | 3.74 | 7203.63 | 102.98 | 16.98 | 2244.19 |
+| 100,000 | 50 | 2001 | 28.09 | 2369.87 | 4.39 | 6421.94 | 136.35 | 14.91 | 2270.93 |
+| 100,000 | 100 | 1001 | 17.59 | 1751.05 | 3.96 | 6441.49 | 129.09 | 14.60 | 2127.77 |
+
+- **Capture** measures a standalone schema-1 snapshot with independent
+  history storage. At 100,000 events this represents 7,562,564 bytes of
+  estimated value payload. Assignment includes releasing the preceding
+  sample where applicable.
+- **Manual** measures a manual checkpoint at the final automatic boundary.
+  The complete prefix can be shared. This is a best case for incremental
+  capture. It does not estimate the cost of copying changed state.
+- **Restore** includes consistency checks, construction of a fresh manager,
+  history materialization and replacement of the old live owner.
+- **Suffix** measures replay of interval minus one events starting at the
+  penultimate automatic checkpoint. Restore occurs outside this timer.
+  The next step is executed afterward to verify equality with the final
+  checkpoint. **Full replay** times one checked pass from position zero,
+  excluding initial restoration and final equality checks.
+- **Diff** compares initial and final snapshots and builds the CPU chart
+  and structured differences. Except for full replay, each reported time
+  is the median of five samples.
+- **Est. MiB** sums new checkpoint value storage and block handles before
+  the timed manual captures. A MiB is 1,048,576 bytes. The count includes
+  the initial checkpoint. The estimate excludes container slack, tree
+  node and allocator overhead, shared ownership control blocks, the live
+  simulation, branch archive and temporary reconstruction buffers. It is
+  not resident set size.
+
+### Interpretation
+
+The initial 128-value block implementation retained 94,631,729 estimated
+bytes at 100,000 events with interval 50. Sharing completed directories
+of smaller immutable blocks reduced this to 29,455,313 bytes on the same
+workload. Standalone capture has more small blocks to construct. Restoring
+still rebuilds the full log and validates its contents, so it can dominate
+a short seek.
+
+The default interval of 50 bounds replay from the nearest checkpoint to
+49 events. Interval 10 bounds it to nine but uses more saved state. Interval
+100 reduces storage and permits up to 99 replay events. Shorter intervals
+do not guarantee a faster individual measurement on a shared host. The
+[design guide](SNAPSHOT_DESIGN.md) describes what is copied and shared.

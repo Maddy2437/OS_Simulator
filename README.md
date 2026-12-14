@@ -7,17 +7,18 @@ The simulator models OS decisions in virtual time. It does not execute processes
 
 [Repository](https://github.com/Maddy2437/OS_Simulator) · [Milestone status](PROJECT_STATUS.md) · [Architecture](ARCHITECTURE.md) · [Test guide](TESTING.md)
 
-### What works on Day 6
+### What works on Day 7
 
+- **[Time-travel debugger](TIME_TRAVEL_DEBUGGER.md)** — immutable checkpoints, forward and backward stepping, historical filtering, structured state comparisons and independent workload branches.
 - **[Paging experiments](PAGING_PERFORMANCE.md)** — a process-tagged LRU TLB, demand faults, FIFO, LRU, offline Optimal, dirty write-backs and per-reference comparisons.
 - **[Virtual memory](MEMORY_MANAGEMENT.md)** — per-process page tables, sparse physical frames, read/write/execute checks, page faults, cleanup and inspection.
 - **[CPU scheduling](CPU_SCHEDULING.md)** — six native policies, custom jobs, I/O, adjustable quantum and switching cost, event-derived Gantt timelines, decision explanations and [performance metrics](SCHEDULING_METRICS.md).
 - **Process management** — typed PIDs, inspectable PCBs, automatic admission, one CPU, FIFO selection, context-switch cost, preemption, I/O and simulated fork, exec, wait and exit.
 - **Native kernel** — monotonic virtual time, typed callbacks, deterministic scheduling, step, bounded runs, pause, resume, reset and inspectable execution outcomes.
 - **Dashboard** — responsive module previews and setup help. The browser remains disconnected from the native engine.
-- **Verification** — 172 GoogleTest cases, 300 independent paging comparisons, 1,200 independent schedule checks, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
+- **Verification** — 200 GoogleTest cases, 300 independent paging comparisons, 1,200 independent schedule checks, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
 
-The goal is to let students follow OS decisions and engineers inspect the C++ behind them. Time travel, WebAssembly and deployment are planned. No API key or application server is required.
+The goal is to let students follow OS decisions and engineers inspect the C++ behind them. WebAssembly, debugger visualization and deployment are planned. No API key or application server is required.
 
 ### Try the native demo
 
@@ -32,6 +33,18 @@ ctest --test-dir build --output-on-failure
 ./build/engine/kernelx_process_demo
 ./build/engine/kernelx_demo
 ```
+
+### Rewind a dirty-page eviction
+
+```bash
+./build/engine/kernelx_debugger_demo
+ctest --test-dir build -R '^(Snapshot|Debugger|ReplayIntegration)' --output-on-failure
+```
+
+The demo undoes event 43, restores the dirty page and pending work, then
+reproduces the original 117-event run. It also forks the scenario and
+compares two historical states. See the [API guide](TIME_TRAVEL_DEBUGGER.md),
+[snapshot design](SNAPSHOT_DESIGN.md) and [replay model](REPLAY_MODEL.md).
 
 ### Compare page replacement
 
@@ -123,6 +136,7 @@ cmake -S . -B build-Release -DCMAKE_BUILD_TYPE=Release -DKERNELX_BUILD_BENCHMARK
 cmake --build build-Release --target kernelx_benchmark kernelx_schedule_benchmark --parallel 4
 ./build-Release/engine/kernelx_benchmark
 ./build-Release/engine/kernelx_schedule_benchmark
+./build-Release/engine/kernelx_debugger_benchmark
 ```
 
 ### Open the dashboard
