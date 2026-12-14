@@ -1,53 +1,55 @@
 # KERNELX project status
 
-**Day 3 of 10 · 14 December 2026 · Native process management implemented and verified**
+**Day 4 of 10 · 14 December 2026 · CPU scheduling and comparison**
 
 | Item | Verified result |
 | --- | --- |
-| Repository | [Maddy2437/OS_Simulator](https://github.com/Maddy2437/OS_Simulator), public, default branch `main` |
-| Latest tested implementation | [e94c476623110221a1424ca79ef62efadd5cc2a6](https://github.com/Maddy2437/OS_Simulator/commit/e94c476623110221a1424ca79ef62efadd5cc2a6) |
-| Latest verified commit before this handoff | [f35a9798505cded3a708fd1c43aac95df1b16e61](https://github.com/Maddy2437/OS_Simulator/commit/f35a9798505cded3a708fd1c43aac95df1b16e61) |
-| Tip including handoff | [Latest main commit](https://github.com/Maddy2437/OS_Simulator/commits/main/) or `git rev-parse origin/main` after fetching |
-| Native builds | Debug, Release and a clean source export of the published implementation succeeded. The original kernel demo and new process demo matched across builds. |
-| Verification | 77/77 tests in Debug, Release, clean Release and an ASan/UBSan run with leak detection disabled. The original 40 tests also passed separately. |
-| Browser | Existing TypeScript/Vite production build and all four Chromium viewport checks passed. Browser integration is still pending. |
-| Performance | Paired median at 1,000,000 preloaded timers was 368.893 ms for Day 3 versus 249.946 ms for Day 2. See [benchmark details](BENCHMARKS.md). |
+| Repository | [Maddy2437/OS_Simulator](https://github.com/Maddy2437/OS_Simulator), public, branch `main` |
+| Latest code, tests and benchmarks | [fc48363debd1108b7d26f7aa61baaedb098da665](https://github.com/Maddy2437/OS_Simulator/commit/fc48363debd1108b7d26f7aa61baaedb098da665) |
+| Verified main before status and log update | [1b00a3e63b4676768ca17fc5171f2ead93a24a60](https://github.com/Maddy2437/OS_Simulator/commit/1b00a3e63b4676768ca17fc5171f2ead93a24a60) |
+| Current main | [Commit history](https://github.com/Maddy2437/OS_Simulator/commits/main/) or `git rev-parse origin/main` after fetching |
+| Native | C++20 Debug, Release and tests-off builds passed. Both earlier demos matched the baseline. |
+| Verification | 111/111 GoogleTests passed in Debug, Release, a clean Release export from GitHub and ASan/UBSan. Leak detection disabled. All 1,200 independent CLI checks passed in both native modes. |
+| Browser | TypeScript and Vite production build passed. Chromium smoke checks passed at 1440, 1024, 390 and 320 pixels. |
+| Benchmark | [Measured scheduling runs](BENCHMARKS.md) at 100 and 1,000 jobs for each policy |
 
 ## Current capabilities
 
-The [process manager](PROCESS_MANAGEMENT.md) drives a single Day 2 engine with
-one heap and virtual clock. It owns noncopyable PCBs, the ready queue, CPU
-reservations and execution history. Selection defaults to the front of the
-ready queue. The engine supports preemption, timed I/O, context-switch delay
-and cancellation, simulated fork, exec, wait and exit, and administrative
-termination. Process transitions and execution outcomes are inspectable.
+The [scheduling CLI](CPU_SCHEDULING.md) supports custom jobs and scenarios
+A–F. Run FCFS, SJF, SRTF, Round Robin, priority or preemptive priority.
+Configure the quantum and switch cost. Inspect actual execution, idle and
+switch intervals, policy decisions and [metrics](SCHEDULING_METRICS.md).
+Comparison reruns identical jobs with isolated initial state.
 
-The native process demo completes 36 events at tick 18. P1, P2 and P3 use
-15 CPU ticks in total. Three switches cost one tick each. Twelve repeat runs
-produced identical PCBs, event records, slices and final state. See the
-[architecture](ARCHITECTURE.md), [simulation model](SIMULATION_MODEL.md),
-[test guide](TESTING.md) and [daily log](DAILY_LOG.md).
+```bash
+cmake -S . -B build-Release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-Release --parallel 4
+ctest --test-dir build-Release --output-on-failure
+./build-Release/engine/kernelx_schedule --scenario A --compare --switch 1
+./build-Release/engine/kernelx_schedule --scenario D --algorithm srtf
+```
 
-## Limitations
+The [process manager](PROCESS_MANAGEMENT.md) retains the original single
+kernel, process table, ready queue and CPU. Existing simulated calls,
+preemption, I/O, cancellation and lifecycle controls remain available.
+See [architecture](ARCHITECTURE.md), [event ordering](SIMULATION_MODEL.md),
+[test coverage](TESTING.md) and the [daily log](DAILY_LOG.md).
 
-- One CPU, FIFO selection, one planned I/O point per program and explicit
-  blocking commands. No real system calls, memory pages or device contention.
-- Cancellation and ready membership checks are linear. History and completed
-  PCBs stay resident until reset. The timer benchmark showed a throughput
-  regression. The original kernel's correctness checks still pass.
-- Leak detection remains unverified in this environment. No unresolved build
-  or test failure is known.
-- Scheduling algorithms, virtual memory, time travel, WebAssembly, browser
-  integration, CI and production deployment remain pending.
+## Constraints and pending work
 
-## Day 4 handoff
+- Single CPU, known burst lengths and one planned I/O point per image.
+  Lower priority numbers win. Static priority has no aging and can starve jobs.
+- Ranked policies scan the existing queue. Cancellation is linear in pending
+  events. Batch runs keep full histories and default to one million events per
+  policy. The C++ configuration can change this bound.
+- Browser scheduling visualization, WebAssembly, time travel, CI and
+  deployment are pending. Scheduling currently runs through the C++ API and CLI.
+- Leak checking remains unverified on this host.
 
-Wait for a separate prompt. Read this file and the latest log entry. Check
-`git status --short --branch`, `git fetch origin main` and `git log -1 origin/main`
-before editing. Resolve any divergence and rerun the baseline.
+## Day 5 handoff
 
-The next milestone is CPU scheduling. Implement FCFS, non-preemptive SJF,
-SRTF, Round Robin, non-preemptive priority and preemptive priority. Reuse the
-selection boundary, CPU slices and switch-cost model. Add scheduling metrics,
-Gantt data, policy comparison, explanations of decisions, tie cases and tests.
-Verify builds, update the handoff and publish to the same repository.
+The next milestone is virtual memory. Page tables, frames, address translation
+and page faults remain unimplemented. Wait for the Day 5 brief before changing
+the model. Begin with a clean checkout, fetch the current main branch and
+rerun the [baseline checks](TESTING.md). Preserve the kernel's single time
+source and the scheduler's CPU accounting.

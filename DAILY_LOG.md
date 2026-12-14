@@ -247,3 +247,89 @@ with Git fetch.
 This log and [project status](PROJECT_STATUS.md) form the handoff commit.
 Run `git log -1 --format=%H -- DAILY_LOG.md` on the Day 3 checkout to resolve
 its SHA. Day 4 scheduling work has not started.
+
+## Day 4 · 14 December 2026 · CPU scheduling
+
+### Baseline
+
+Started from a clean main at `c83513908cb451f444a1b97073249b96ffa9263f`.
+Fetched and checked the existing GitHub repository, branch, permissions and
+history. Reviewed project status, prior work, architecture, process model,
+kernel handlers, CPU accounting, CMake configuration and tests. The original
+77/77 cases passed in Debug and Release. Kernel and process demos matched
+across builds, ending at ticks 8 and 18 with 6 and 36 events respectively.
+The production frontend and four Chromium smoke checks passed.
+
+### Changes and decisions
+
+- Added six policies with a shared read-only contract. Equal keys use ready
+  insertion order. Preemptive comparisons require strict improvement.
+- The immediate selector could reserve the first same-tick arrival before
+  other contenders became ready. Added an opt-in SchedulingPoint event
+  and a distinct QuantumExpired interrupt on the existing heap. The original
+  selector and process demo retain their behavior. All policies use the
+  existing process table, queue, switch manager and clock.
+- Used the next I/O boundary or exit as the burst end. Rechecked preemptive
+  reservations on switch completion. Separated CPU work, idle time and
+  overhead in the chart. Cross-checked PCB wait and blocked durations.
+- Added decision records, six input scenarios, custom process arguments,
+  independent comparison runs, a bounded simulation API and a CLI.
+  Added a reproducible [benchmark](BENCHMARKS.md) and updated the
+  [policy](CPU_SCHEDULING.md) and [metrics](SCHEDULING_METRICS.md) guides.
+
+### Findings and verification
+
+One test initially added two blocked ticks to an 11-tick preemptive
+priority workload. Another process ran for those two ticks, so the
+correct finish was 11. Corrected the test expectation. A long-burst CLI
+check exposed joined columns and throughput rounded to zero. Added
+explicit spacing and six significant digits. The engine retains full
+integer durations and double-precision reported rates.
+
+| Check | Result |
+| --- | --- |
+| Debug and Release CMake builds with warnings | Both passed. 111/111 GoogleTests in each. |
+| Separate test filters | 40 kernel, 37 process and 34 scheduling cases passed in both modes. |
+| ASan and UBSan | 111/111 passed with `ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1`. Leak detection remains unverified. |
+| Tests disabled | Release library and demos built. Comparison output matched the tests-enabled build. |
+| Native demos | Day 2 and Day 3 outputs matched baseline byte for byte. Scenario D under SRTF finished at 13. |
+| Scheduling CLI | All six scenarios under all six policies and comparison reports matched across builds. Thirteen malformed inputs returned errors. |
+| Independent oracle | 200 deterministic workloads × 6 policies matched every occupancy tick, wait, first response, completion and switch count in Debug and Release. |
+| Repeatability | Four repeats per policy, scenario and cost (0 or 2) matched full results. Single steps and batches also reproduced scenario F. |
+| Frontend | `npm run build` passed, and Playwright checked 1440, 1024, 390 and 320 pixel viewports. |
+| Performance | Timed five Release runs per policy and size after one reference run. All repeats matched the reference. |
+
+With zero switch cost, scenario A gave SRTF an average wait of 3.5 ticks,
+compared with 4 for SJF. With a one-tick cost, SJF averaged 5.5 and SRTF
+averaged 6. The extra handoff affected all waiting jobs. See the
+[test guide](TESTING.md) for commands, expected values and limits.
+
+### Publication and handoff
+
+Checked the staged changes for whitespace, generated artifacts and common
+credential patterns. Published through the authenticated GitHub connection
+using non-forced, expected-head updates on the existing main branch. Compared
+the local and remote Git tree IDs for each change. Fetched main and verified
+that the Day 3 commit remains an ancestor.
+
+| Main commit | Change |
+| --- | --- |
+| `0874fcc` | Six policies, stable comparisons and structured decisions |
+| `dfa945b` | Process integration, scheduling points and quantum deadlines |
+| `98b504e` | Execution timelines, metrics and isolated comparison |
+| `4349045` | Scheduling demo and CLI |
+| `31a4b1f` | Algorithm and timeline examples |
+| `57ffd32` | Integration tests, limits, replay and accounting |
+| `40c7682` | CLI precision and column separation |
+| `fc48363` | Independent oracle and benchmark |
+| `1b00a3e` | Technical guides, architecture and benchmark data |
+
+A clean export of fetched commit `1b00a3e63b4676768ca17fc5171f2ead93a24a60`
+rebuilt in Release using cached GoogleTest sources. All 111 tests and
+1,200 oracle checks passed again. Both legacy demos, the SRTF demo and
+scenario A comparison matched. Event counts, segment counts and elapsed
+ticks reproduced across all benchmark rows.
+
+This handoff updates only the log and [status](PROJECT_STATUS.md). Resolve
+its SHA with `git log -1 --format=%H -- DAILY_LOG.md` on the Day 4 checkout.
+Day 5 memory management has not started.
