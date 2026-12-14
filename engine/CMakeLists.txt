@@ -13,6 +13,8 @@ add_library(kernelx_engine STATIC
     src/events/EventQueue.cpp
     src/events/EventDispatcher.cpp
     src/events/EventLogger.cpp
+    src/process/ProcessTable.cpp
+    src/process/ReadyQueue.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)
@@ -40,6 +42,7 @@ if(BUILD_TESTING)
         tests/dispatcher_tests.cpp
         tests/kernel_tests.cpp
         tests/cancellation_tests.cpp
+        tests/process_data_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)
