@@ -7,7 +7,7 @@ using namespace kernelx;
 struct PrintEvent {
     void operator()(const ProcessEvent& e) const {
         std::cout << to_string(e.kind) << " P" << number(e.pid);
-        if (e.related) std::cout << " (related P" << number(*e.related) << ')';
+        if (auto related = e.related()) std::cout << " (related P" << number(*related) << ')';
     }
     void operator()(ProcessArrival e) const { std::cout << "ProcessArrival P" << e.pid; }
     void operator()(TimerInterrupt) const { std::cout << "TimerInterrupt"; }

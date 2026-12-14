@@ -16,8 +16,18 @@ enum class ProcessKind {
 struct ProcessEvent {
     ProcessId pid{};
     ProcessKind kind{};
-    std::optional<ProcessId> related{};
+    ProcessEvent() = default;
+    ProcessEvent(ProcessId id, ProcessKind type, std::optional<ProcessId> other = {})
+        : pid(id), kind(type), related_(other.value_or(ProcessId{})) {}
+    [[nodiscard]] std::optional<ProcessId> related() const noexcept {
+        if (related_ == ProcessId{}) return std::nullopt;
+        return related_;
+    }
     bool operator==(const ProcessEvent&) const = default;
+
+private:
+    // PIDs start at one. Encode absence as zero inside this payload only.
+    ProcessId related_{};
 };
 
 struct ContextSwitchCompleted {

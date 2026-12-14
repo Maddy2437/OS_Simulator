@@ -127,6 +127,23 @@ TEST(Processes, KillRunningProcessReleasesCpuAndCancelsEndpoint) {
     check_invariants(os);
 }
 
+TEST(Dispatch, SwitchNoticesPreserveOptionalSourcePid) {
+    ProcessManager os(1);
+    auto first = os.create({"a", 2});
+    auto second = os.create({"b", 3});
+    os.run();
+    std::vector<ProcessEvent> switches;
+    for (const auto& event : os.kernel().history()) {
+        const auto* item = std::get_if<ProcessEvent>(&event.payload());
+        if (item && item->kind == ProcessKind::ContextSwitchStarted) switches.push_back(*item);
+    }
+    ASSERT_EQ(switches.size(), 2u);
+    EXPECT_EQ(switches[0].pid, first);
+    EXPECT_FALSE(switches[0].related());
+    EXPECT_EQ(switches[1].pid, second);
+    EXPECT_EQ(switches[1].related(), first);
+}
+
 TEST(Dispatch, FreeFirstDispatchAndIdleGap) {
     EXPECT_THROW(ProcessManager(-1), std::invalid_argument);
     ProcessManager os(3);
