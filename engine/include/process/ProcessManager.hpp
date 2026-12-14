@@ -1,0 +1,53 @@
+#pragma once
+#include "process/ContextSwitchManager.hpp"
+#include "process/ReadyQueue.hpp"
+#include <functional>
+
+namespace kernelx {
+// The selector inspects ready PIDs and returns one of them without mutating state.
+using ReadySelector = std::function<ProcessId(const ReadyQueue&, const ProcessTable&, Tick)>;
+
+class ProcessManager {
+public:
+    explicit ProcessManager(Tick switch_cost = 0, ReadySelector selector = {});
+    ProcessId create(ProcessConfig config, std::optional<Tick> arrival = {});
+    void terminate(ProcessId pid);
+    void preempt(ProcessId pid);
+    void block(ProcessId pid, Tick duration);
+
+    // Control operations are synchronous between events. The kernel drives all elapsed time.
+    void pause_at(Tick timestamp);
+    std::optional<SimulationEvent> step() { return engine_.step(); }
+    std::size_t run() { return engine_.run(); }
+    std::size_t run_for(std::size_t limit) { return engine_.run_for(limit); }
+    std::size_t resume() { return engine_.resume(); }
+    void reset();
+
+    [[nodiscard]] const SimulationEngine& kernel() const noexcept { return engine_; }
+    [[nodiscard]] const ProcessTable& table() const noexcept { return table_; }
+    [[nodiscard]] const ReadyQueue& ready() const noexcept { return ready_; }
+    [[nodiscard]] const ContextSwitchManager& cpu() const noexcept { return cpu_; }
+    [[nodiscard]] const ProcessControlBlock& get(ProcessId pid) const { return table_.at(pid); }
+
+private:
+    void check_command() const;
+    ProcessId insert(ProcessConfig config, Tick at, std::optional<ProcessId> parent);
+    ProcessControlBlock& active(ProcessId pid);
+    void observe(ProcessId pid);
+    void charge_cpu();
+    void emit(ProcessId pid, ProcessKind kind, std::optional<ProcessId> related = {});
+    void make_ready(ProcessControlBlock& pcb, Cause cause);
+    void try_dispatch();
+    void dispatch(ProcessId pid);
+    void end_slice(ProcessId pid);
+    void begin_io(ProcessControlBlock& pcb, Tick duration, bool at_endpoint);
+    void finish_io(ProcessId pid);
+    void finish(ProcessControlBlock& pcb, Cause cause, bool at_endpoint);
+
+    ProcessTable table_;
+    ReadyQueue ready_;
+    ContextSwitchManager cpu_;
+    ReadySelector selector_;
+    SimulationEngine engine_;
+};
+} // namespace kernelx

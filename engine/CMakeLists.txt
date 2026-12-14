@@ -16,6 +16,7 @@ add_library(kernelx_engine STATIC
     src/events/ProcessEvents.cpp
     src/process/ContextSwitchManager.cpp
     src/process/ProcessTable.cpp
+    src/process/ProcessManager.cpp
     src/process/ReadyQueue.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
@@ -25,6 +26,10 @@ kernelx_warnings(kernelx_engine)
 add_executable(kernelx_demo src/demo.cpp)
 target_link_libraries(kernelx_demo PRIVATE kernelx_engine)
 kernelx_warnings(kernelx_demo)
+
+add_executable(kernelx_process_demo src/process_demo.cpp)
+target_link_libraries(kernelx_process_demo PRIVATE kernelx_engine)
+kernelx_warnings(kernelx_process_demo)
 
 if(BUILD_TESTING)
     find_package(GTest 1.12 CONFIG QUIET)
