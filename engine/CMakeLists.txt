@@ -40,6 +40,12 @@ add_library(kernelx_engine STATIC
     src/debugger/StateSerializer.cpp
     src/debugger/StateRestorer.cpp
     src/debugger/SnapshotValidation.cpp
+    src/debugger/SnapshotManager.cpp
+    src/debugger/ExecutionHistory.cpp
+    src/debugger/EventReplayer.cpp
+    src/debugger/StateDiff.cpp
+    src/debugger/DebuggerController.cpp
+    src/debugger/Timeline.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)
@@ -64,6 +70,10 @@ kernelx_warnings(kernelx_memory_demo)
 add_executable(kernelx_paging src/paging.cpp)
 target_link_libraries(kernelx_paging PRIVATE kernelx_engine)
 kernelx_warnings(kernelx_paging)
+
+add_executable(kernelx_debugger_demo src/debugger_demo.cpp)
+target_link_libraries(kernelx_debugger_demo PRIVATE kernelx_engine)
+kernelx_warnings(kernelx_debugger_demo)
 
 if(BUILD_TESTING)
     find_package(GTest 1.12 CONFIG QUIET)

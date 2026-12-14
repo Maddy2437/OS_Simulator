@@ -4,8 +4,14 @@
 
 namespace kernelx {
 GanttChart gantt_chart(const ProcessManager& os) {
+    return gantt_chart(os.kernel().now(), os.kernel().history(), os.cpu().slices(),
+                       os.cpu().slice_start(), os.cpu().running());
+}
+
+GanttChart gantt_chart(Tick end, std::span<const SimulationEvent> events,
+                       std::span<const CpuSlice> slices, std::optional<Tick> start,
+                       std::optional<ProcessId> running) {
     using enum SegmentType;
-    const auto end = os.kernel().now();
     GanttChart chart;
     Tick cursor = 0;
     const auto append = [&](GanttSegment segment) {
@@ -18,7 +24,6 @@ GanttChart gantt_chart(const ProcessManager& os) {
     };
 
     // Merge the two already ordered streams. A switch closes before its CPU slice.
-    const auto& slices = os.cpu().slices();
     auto slice = slices.begin();
     const auto flush_cpu = [&](Tick until) {
         while (slice != slices.end() && slice->end <= until) {
@@ -27,7 +32,7 @@ GanttChart gantt_chart(const ProcessManager& os) {
         }
     };
     std::optional<GanttSegment> pending;
-    for (const auto& event : os.kernel().history()) {
+    for (const auto& event : events) {
         const auto at = event.timestamp();
         const auto* notice = std::get_if<ProcessEvent>(&event.payload());
         if (notice && notice->kind == ProcessKind::ContextSwitchStarted) {
@@ -55,7 +60,7 @@ GanttChart gantt_chart(const ProcessManager& os) {
     }
     flush_cpu(end);
     if (slice != slices.end()) throw std::logic_error("slice beyond current time");
-    if (auto start = os.cpu().slice_start()) append({*start, end, ProcessExecution, os.cpu().running()});
+    if (start) append({*start, end, ProcessExecution, running});
     if (cursor < end) append({cursor, end, Idle});
     return chart;
 }

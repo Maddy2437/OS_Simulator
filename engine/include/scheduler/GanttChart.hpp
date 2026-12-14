@@ -2,10 +2,13 @@
 #include "core/SimulationClock.hpp"
 #include "process/ProcessId.hpp"
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace kernelx {
 class ProcessManager;
+class SimulationEvent;
+struct CpuSlice;
 enum class SegmentType { ProcessExecution, Idle, ContextSwitch };
 
 struct GanttSegment {
@@ -25,4 +28,7 @@ struct GanttChart {
 };
 
 [[nodiscard]] GanttChart gantt_chart(const ProcessManager& os);
+[[nodiscard]] GanttChart gantt_chart(Tick end, std::span<const SimulationEvent> events,
+                                     std::span<const CpuSlice> slices, std::optional<Tick> start,
+                                     std::optional<ProcessId> running);
 } // namespace kernelx
