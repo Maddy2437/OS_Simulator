@@ -163,3 +163,87 @@ This handoff adds the current status and daily entry. On the Day 2 checkout,
 `git log -1 --format=%H -- DAILY_LOG.md` resolves the handoff commit.
 Day 3 has not started. The next prompt covers process management as outlined
 in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Day 3 · 14 December 2026 · Process management
+
+### Baseline
+
+Inspected the existing kernel, headers, sources, tests, CMake and documentation.
+The working tree was clean on `main`. Git fetch and the connected GitHub
+repository confirmed the existing public Maddy2437/OS_Simulator with local
+and remote main at `54b2119a540ca2806ed846a9c81a90a3bd7b27e7`. Rebuilt both
+native configurations, ran CTest and the original demo, built the frontend and
+ran its browser checks. Debug and Release each passed 40/40, the original
+demo finished at tick 8 and all four Chromium sizes passed. No blocking
+Day 2 defect was found.
+
+### Implementation and decisions
+
+- Added cancellable deadlines to the existing heap. Cancellation removes
+  pending work without advancing time or reusing IDs. No second queue was added.
+- Added strongly typed PIDs, noncopyable table-owned PCBs, an explicit transition
+  matrix and a unique FIFO ready queue. Duplicate names are permitted.
+- Integrated a single CPU, switch reservations and delays, elapsed-time
+  accounting, CPU slices, timed I/O and cancellation. First dispatch and
+  dispatch after idle are free. A direct handoff to another PID pays overhead.
+- Added simulated fork, exec, child-specific wait and exit. The educational
+  simplifications and worked trace are in [PROCESS_MANAGEMENT.md](PROCESS_MANAGEMENT.md).
+- Added a separate native demo while preserving the original one. The frontend
+  remains disconnected. No additional packages or scheduling policies were added.
+
+### Defects found and results
+
+The first 74-case run exposed a failure in same-PID preemption. Cancelling
+the last pending CPU deadline briefly completed a paused simulation. Posting
+replacement work before cancellation preserved the pause state. Regression
+tests cover preempt, exec, block, exit and kill. Selection after a manual
+command now runs inside a kernel callback so an exception enters Failed.
+Additional checks cover lost reservations, duplicate wakeups, blocked kills,
+earlier timers sharing an endpoint tick and signed time overflow.
+
+Ran the [build and test commands](TESTING.md) in Debug and Release, including
+`kernelx_demo`, `kernelx_process_demo` and the filtered Day 2 suite. Final
+CTest in each configuration reported **100% tests passed, 0 tests failed out
+of 77**. Both original 40-case runs passed and the Day 2 demo output matched
+the baseline byte for byte. The 37 additions include all 50 process
+state/cause pairs. Twelve deterministic workload repetitions compared all
+PCBs, kernel records, CPU intervals, final time and IDs. The process demo
+completed at tick 18 with 36 delivered events, four CPU intervals and
+completion ticks 18, 7 and 13 for P1, P2 and P3.
+
+Reused the Day 2 sanitizer configuration. With leak checks disabled, all
+77 cases passed under ASan and UBSan. The frontend production build
+(`cd frontend && npm run build`) and Playwright checks at widths 1440,
+1024, 390 and 320 passed. A clean Release export of published commit
+`e94c476` rebuilt with cached GoogleTest, passed 77/77 and reproduced both demos.
+
+The original timer workload remained correct but measured slower. The first
+Day 3 representation increased event size from 24 to 40 bytes. Compacting
+the optional related PID brought it to 32 bytes on GCC 14.2.0. The final
+paired one-million-event medians were 249.946 ms for Day 2 and 368.893 ms
+for Day 3. [BENCHMARKS.md](BENCHMARKS.md) records the residual regression
+and measurement limits.
+
+### Publication
+
+Reviewed diffs and tracked paths, checked whitespace, common credential patterns
+and build artifacts. Authenticated GitHub Git operations used non-forced
+expected-head updates on the original main. Matched Git trees for every
+published change and verified the code and original ancestry independently
+with Git fetch.
+
+| Main commit | Change |
+| --- | --- |
+| `4579ebb` | Cancel pending kernel events by sequence |
+| `5d6c4d6` | Process table, PCB state rules, strong IDs and ready queue |
+| `e4e629b` | CPU ownership, switch reservations and saved slices |
+| `e536e33` | Admission, dispatch, I/O, termination and process demo |
+| `643a759` | Simulated calls and child relationships |
+| `394b5da` | Pause preservation, lifecycle and integration tests |
+| `e6c452b` | Selector error containment |
+| `e94c476` | Compact process notices and related-ID coverage |
+| `f35a979` | Process model, test guide and measured performance changes |
+
+This log and [project status](PROJECT_STATUS.md) form the handoff commit.
+Run `git log -1 --format=%H -- DAILY_LOG.md` on the Day 3 checkout to resolve
+its SHA. Day 4 scheduling work has not started.
