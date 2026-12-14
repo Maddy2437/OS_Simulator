@@ -6,7 +6,7 @@ namespace kernelx {
 struct FrameOwner {
     ProcessId pid;
     VirtualPage vpn;
-    bool operator==(const FrameOwner&) const = default;
+    auto operator<=>(const FrameOwner&) const = default;
 };
 
 struct PhysicalSnapshot {
