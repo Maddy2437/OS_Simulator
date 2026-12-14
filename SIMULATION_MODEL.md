@@ -13,10 +13,11 @@ is checked before it could overflow and throws `std::overflow_error`. Reset
 starts a new run at zero. The engine does not expose a mutable clock.
 
 Each `SimulationEvent` holds a nonnegative timestamp, a positive 64-bit unsigned
-insertion sequence and a tagged `Payload`. The current alternatives are
+insertion sequence and a tagged `Payload`. The original alternatives are
 `ProcessArrival{pid}`, `TimerInterrupt{}`, `IoRequest{pid}` and `IoCompleted{pid}`.
-Every PID must be positive. These are demonstration messages. There is no process
-table, I/O device model or real process execution yet.
+Every PID must be positive. The process subsystem also uses ProcessEvent,
+ContextSwitchCompleted, CpuDispatch and CpuSliceEnded. These model virtual
+processes. No host process creation or physical I/O occurs.
 
 ## Scheduling rules
 
@@ -38,6 +39,48 @@ table, I/O device model or real process execution yet.
 With n pending and h attempted events, storage is O(n + h) excluding handler
 state. Queue inspection is O(1), insertion and removal are O(log n) and appending
 a record is amortized O(1). A fixed batch takes O(n log n) plus handler costs.
+
+### Cancellation
+
+`cancel(sequence)` removes pending work by run-local sequence number. It returns
+false for unknown, already executing, delivered or previously cancelled IDs.
+A cancellation never advances time, rewinds a sequence number or creates an
+execution record for discarded work. Outside a callback, cancelling the last
+pending event completes the kernel. A command replacing that event schedules
+its same-tick notification first to preserve the pause boundary. In a handler
+the engine stays Running until the handler returns. Failed requires reset.
+
+The same min-heap now uses the standard vector heap algorithms. Successful
+cancellation searches by sequence and rebuilds the heap in O(n). Ordinary
+insertion, pop and comparison rules are unchanged.
+
+## Process events
+
+All events pass through the Day 2 dispatcher, with a single engine log. Each
+process tracks the zero-based indices of delivered events addressed to it.
+A `ProcessEvent` notification carries a typed PID, a `ProcessKind` tag and an
+optional related PID. Other payloads drive timed actions directly.
+
+| Payload or notification | Effect |
+| --- | --- |
+| ProcessCreated | The manager has allocated a New PCB, possibly for a future arrival. |
+| ProcessArrival → ProcessAdmitted | Arrival transitions New to Ready. Admission records queue entry. |
+| ContextSwitchStarted → ContextSwitchCompleted → CpuDispatch | Reserve the target, advance through the configured delay, then restore and start the selected process. |
+| ProcessDispatched | Record the new owner. The owner has a pending CpuSliceEnded deadline. |
+| CpuSliceEnded | Charge elapsed CPU time and perform the planned I/O request or natural exit. |
+| ProcessPreempted | The old endpoint was cancelled and the PID returned to the queue tail. |
+| IoRequest → ProcessBlocked | Record a block, save context and schedule the completion. A child wait also emits ProcessBlocked. |
+| IoCompleted → ProcessUnblocked | The completion checks the blocked PID and deadline, then readies the process. Child exit can also unblock a parent. |
+| ProcessTerminated | An exit, kill or rejection has closed the PCB. Matching parent waits are released. |
+| ContextSwitchCancelled | A reserved target was terminated before dispatch and its deadline removed. |
+| ProcessForked, ProgramReplaced, ChildWait | Record the educational calls. Fork and wait identify the related child. |
+| TimerInterrupt | In process simulations, update CPU accounting and request pause at the event boundary. |
+
+State mutations for synchronous commands occur before their queued notices are
+delivered. An idle CPU with ready work makes its next selection inside a kernel
+handler. When several actions share a timestamp, sequence order still wins.
+The [process model](PROCESS_MANAGEMENT.md) specifies tie cases, time accounting,
+kill behavior and the simplified calls.
 
 ## Dispatch
 

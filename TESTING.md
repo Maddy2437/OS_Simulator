@@ -9,7 +9,8 @@ for mode in Debug Release; do
   cmake -S . -B "build-$mode" -DCMAKE_BUILD_TYPE="$mode" &&
   cmake --build "build-$mode" --parallel 4 &&
   ctest --test-dir "build-$mode" --output-on-failure &&
-  "./build-$mode/engine/kernelx_demo" || exit 1
+  "./build-$mode/engine/kernelx_demo" &&
+  "./build-$mode/engine/kernelx_process_demo" || exit 1
 done
 ```
 
@@ -21,8 +22,8 @@ to the unpacked source.
 
 ## Coverage
 
-The native test executable contains 40 cases in nine suites. Day 1's 19 cases
-remain unchanged in `engine/tests/core_tests.cpp`. The additional tests live in
+The native test executable contains 77 cases in 17 suites. Day 1's 19 cases
+remain unchanged in `engine/tests/core_tests.cpp`. The 21 Day 2 additions live in
 `dispatcher_tests.cpp` and `kernel_tests.cpp` in the same directory.
 
 | Suite | Cases | Checks |
@@ -37,7 +38,36 @@ remain unchanged in `engine/tests/core_tests.cpp`. The additional tests live in
 | Execution | 2 | Same-tick follow-ups, bounded self-scheduling at the maximum tick |
 | Determinism | 1 | Repeated dynamic workloads across three execution modes |
 
-### Determinism checks
+### Day 3 coverage
+
+| Suite | Cases | Checks |
+| --- | ---: | --- |
+| Cancellation | 3 | Cancel by sequence, stable ties, completion on empty, removal during handling |
+| Pcb | 3 | Ownership, metadata validation and all 50 state/cause pairs |
+| ReadyQueue | 2 | FIFO, duplicate rejection, removal, clear and empty behavior |
+| ProcessCalls | 8 | Fork, image replacement, invalid commands, child-specific wait, early exit and orphan behavior |
+| Processes | 4 | Duplicate names, creation, unknown IDs, rejection, ready and running kills |
+| Dispatch | 11 | Switch delay, cancellation, reservation, preemption, selector failures, overflow, pause preservation and related IDs |
+| ProcessIo | 4 | Duration validation, invalid completions, blocked kill, same-tick conflicts and preemption before planned I/O |
+| ProcessIntegration | 2 | Exact demo timeline, per-step invariants and repeatability across execution modes |
+
+Day 3 cases live in `engine/tests/{cancellation,process_data,process_operations,process_manager}_tests.cpp`.
+To rerun the original 40 tests and the new integration cases separately, use
+
+```bash
+./build-Release/engine/kernelx_tests --gtest_filter='Clock.*:Event.*:Queue.*:Engine.*:Dispatcher.*:Lifecycle.*:Logging.*:Execution.*:Determinism.*'
+ctest --test-dir build-Release -R ProcessIntegration --output-on-failure
+```
+
+The [worked scenario](PROCESS_MANAGEMENT.md) checks queue membership against
+each PCB, exclusive running ownership, reservation validity, time accounting,
+block reasons and log indices after every step. Twelve reset runs alternate
+between full runs, single steps and five-event batches. Every run compares the
+full PCB map, IDs, transitions, event outcomes, CPU intervals and final kernel
+state to a reference execution. A separate test fixes the expected timeline
+independently, including 36 events ending at tick 18.
+
+### Kernel determinism checks
 
 - Three runs of 500 arrivals over 17 ticks match an independent stable sort.
 - The 100,000-event queue test inserts groups of ten at descending timestamps
@@ -53,7 +83,7 @@ remain unchanged in `engine/tests/core_tests.cpp`. The additional tests live in
 Run just the focused cases with
 `ctest --test-dir build-Debug -R 'Determinism|RepeatedWorkload|ReverseTimestamps|Followups' --output-on-failure`.
 
-The Day 2 verification also ran the entire test binary under GCC AddressSanitizer
+Day 2 and Day 3 verification also ran the entire test binary under GCC AddressSanitizer
 and UndefinedBehaviorSanitizer. This environment prevented LeakSanitizer from
 running during test discovery. Leak detection was disabled for both discovery
 and execution, so leak checking remains unverified. See the [daily log](DAILY_LOG.md)

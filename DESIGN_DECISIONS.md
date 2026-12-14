@@ -24,3 +24,16 @@
 | Stop on handler exceptions | Rethrow the original exception and retain evidence until reset. Retrying automatically could repeat external side effects. Missing handlers are recorded as Unhandled so Day 1 workloads remain valid. |
 | Preserve registrations across reset | A caller can reuse its configuration. Stateful handlers must be reset by the caller when a fresh workload needs identical initial conditions. |
 | Separate benchmark executable | A steady clock belongs in the measurement harness. Isolating queue operations from preloaded engine execution makes each reported interval interpretable. |
+
+## Day 3 decisions
+
+| Decision | Rationale and trade-off |
+| --- | --- |
+| One manager owns one engine | Private kernel mutation keeps schedule, clock, callbacks, cancellation and reset together. The original standalone engine remains usable independently. |
+| Strong PID and stable table ownership | A scoped ID distinguishes processes from ticks. Map-owned noncopyable PCBs remain addressable by PID after exit. Retaining them consumes memory until reset. |
+| One heap with explicit cancellation | A vector with the standard heap algorithms exposes elements for O(n) deadline removal. This avoids cancelled work extending virtual time or appearing as executed. The ordering comparator and sequence rules are unchanged. |
+| CPU endpoints instead of one event per tick | One pending endpoint represents the next planned I/O boundary or burst completion. Charge elapsed ticks at every delivered event. Replacing a deadline queues a same-tick notice first so a paused kernel stays resumable. |
+| Typed commands and shared notifications | Dedicated payloads drive context completion, dispatch and slice boundaries. Lifecycle facts use a shared enum-tagged notification. Its optional related PID uses the reserved zero value internally. This reduced native event size from 40 to 32 bytes on the measured ABI. |
+| Reservation through dispatch | During switching, the selected PID remains Ready, so the overhead contributes to waiting. Later arrivals do not steal that reservation. A killed target releases it. |
+| FIFO selection seam | An optional callback can inspect the ready queue and process table. Only the default front-of-queue choice ships in this milestone. Selector errors occur inside kernel dispatch and mark the run Failed. |
+| Simulated calls | Fork copies work position, exec preserves lifetime identity and wait targets one direct child. Historical rows allow inspection without implementing host resources or Unix reaping. |

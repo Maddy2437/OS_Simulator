@@ -7,13 +7,14 @@ The simulator models OS decisions in virtual time. It does not execute processes
 
 [Repository](https://github.com/Maddy2437/OS_Simulator) · [Milestone status](PROJECT_STATUS.md) · [Architecture](ARCHITECTURE.md) · [Test guide](TESTING.md)
 
-### What works on Day 2
+### What works on Day 3
 
+- **Process management** — typed PIDs, inspectable PCBs, automatic admission, one CPU, FIFO selection, context-switch cost, preemption, I/O and simulated fork, exec, wait and exit.
 - **Native kernel** — monotonic virtual time, typed callbacks, deterministic scheduling, step, bounded runs, pause, resume, reset and inspectable execution outcomes.
 - **Dashboard** — responsive module previews and setup help. The browser remains disconnected from the native engine.
-- **Verification** — 40 GoogleTest cases, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
+- **Verification** — 77 GoogleTest cases, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
 
-The goal is to let students follow OS decisions and engineers inspect the C++ behind them. Process control blocks, CPU policies, paging, TLB and replacement algorithms, time travel, WebAssembly and deployment are planned. No API key or application server is required.
+The goal is to let students follow OS decisions and engineers inspect the C++ behind them. Scheduling policies, paging, TLB and replacement algorithms, time travel, WebAssembly and deployment are planned. No API key or application server is required.
 
 ### Try the native demo
 
@@ -25,8 +26,35 @@ cd OS_Simulator
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
+./build/engine/kernelx_process_demo
 ./build/engine/kernelx_demo
 ```
+
+### Follow the process demo
+
+The first executable prints 36 events, the CPU slices and the final process
+table. P1 requests I/O at tick 2, returns to Ready at 5, then resumes at tick 14
+with its program counter at 2. Three one-tick switches plus 15 ticks of CPU work
+give a final time of 18. The following excerpt comes from the Release build.
+
+```text
+P1 [0,2)  PC 0 -> 2
+P2 [3,7)  PC 0 -> 4
+P3 [8,13)  PC 0 -> 5
+P1 [14,18)  PC 2 -> 6
+
+PID  Name  State       Arrival  CPU  Left  Wait  Finish  Turnaround
+1    P1    Terminated  0        6    0     9     18      18
+2    P2    Terminated  1        4    0     2     7       6
+3    P3    Terminated  3        5    0     5     13      10
+Completed at tick 18
+```
+
+See [Process management](PROCESS_MANAGEMENT.md) for the worked timeline and
+[the example](engine/src/process_demo.cpp) for configuration. The dashboard
+does not run this native code yet.
+
+### Follow the original kernel demo
 
 The demo schedules four events out of timestamp order. An arrival handler creates an I/O request and the request handler schedules a completion. The first timer requests a pause and the demo resumes.
 

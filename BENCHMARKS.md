@@ -62,3 +62,30 @@ cost of logging by subtraction.
 Small runs are sensitive to clock and scheduling noise. The observed rate
 decreases as the heap grows. These numbers do not predict browser or WASM
 performance, process scheduling workloads, handler-generated events or memory use.
+
+## Day 3 regression check
+
+The original numbers above remain the historical Day 2 baseline. On 14 December
+2026 the same benchmark was rerun back-to-back using the Day 2 Release binary
+and the final Day 3 Release build on the same host. The source of the benchmark
+was unchanged. Each entry is the median of five preloaded engine runs after one
+warm-up. These are timer events with a counter callback, not full process workloads.
+
+| Events | Day 2 run (ms) | Day 3 run (ms) | Day 3 events/s |
+| ---: | ---: | ---: | ---: |
+| 1,000 | 0.036605 | 0.066070 | 15,135,462 |
+| 10,000 | 1.105599 | 1.203586 | 8,308,505 |
+| 100,000 | 13.291273 | 15.190131 | 6,583,222 |
+| 1,000,000 | 249.945758 | 368.892721 | 2,710,815 |
+
+At one million timers, the Day 3 median elapsed time was about 48% higher.
+The paired ranges were 245.845–294.702 ms for Day 2 and 336.453–431.636 ms
+for Day 3. All correctness checks passed. The shared host showed run-to-run
+variation, so use the paired results as an observation rather than a fixed cost.
+
+The initial Day 3 payload layout raised `sizeof(SimulationEvent)` from 24 to 40
+bytes on this compiler. Encoding an absent secondary PID as zero internally
+reduced it to 32 bytes while keeping the optional public accessor. Larger values
+can cost more to move through the heap and history, but these measurements do
+not isolate that effect. The benchmark never cancels work. Further profiling
+should separate heap and logging costs before changing the data structures.
