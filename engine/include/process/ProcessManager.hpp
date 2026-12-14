@@ -1,6 +1,7 @@
 #pragma once
 #include "process/ContextSwitchManager.hpp"
 #include "process/ReadyQueue.hpp"
+#include "scheduler/Scheduler.hpp"
 #include <functional>
 
 namespace kernelx {
@@ -10,6 +11,7 @@ using ReadySelector = std::function<ProcessId(const ReadyQueue&, const ProcessTa
 class ProcessManager {
 public:
     explicit ProcessManager(Tick switch_cost = 0, ReadySelector selector = {});
+    explicit ProcessManager(Scheduler scheduler, Tick switch_cost = 0);
     ProcessId create(ProcessConfig config, std::optional<Tick> arrival = {});
     void terminate(ProcessId pid);
     void preempt(ProcessId pid);
@@ -28,6 +30,7 @@ public:
     std::size_t resume() { return engine_.resume(); }
     void reset();
 
+    [[nodiscard]] const auto& scheduler() const noexcept { return scheduler_; }
     [[nodiscard]] const SimulationEngine& kernel() const noexcept { return engine_; }
     [[nodiscard]] const ProcessTable& table() const noexcept { return table_; }
     [[nodiscard]] const ReadyQueue& ready() const noexcept { return ready_; }
@@ -43,6 +46,8 @@ private:
     void emit(ProcessId pid, ProcessKind kind, std::optional<ProcessId> related = {});
     void make_ready(ProcessControlBlock& pcb, Cause cause);
     void try_dispatch();
+    void request_decision();
+    void schedule_cpu();
     void dispatch(ProcessId pid);
     void end_slice(ProcessId pid);
     void begin_io(ProcessControlBlock& pcb, Tick duration, bool at_endpoint);
@@ -54,6 +59,9 @@ private:
     ReadyQueue ready_;
     ContextSwitchManager cpu_;
     ReadySelector selector_;
+    std::optional<Scheduler> scheduler_;
+    bool decision_pending_ = false;
+    bool expired_ = false;
     SimulationEngine engine_;
 };
 } // namespace kernelx

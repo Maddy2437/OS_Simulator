@@ -22,7 +22,8 @@ struct IoCompleted {
     bool operator==(const IoCompleted&) const = default;
 };
 using Payload = std::variant<ProcessArrival, TimerInterrupt, IoRequest, IoCompleted,
-                             ProcessEvent, ContextSwitchCompleted, CpuDispatch, CpuSliceEnded>;
+                             ProcessEvent, ContextSwitchCompleted, CpuDispatch, CpuSliceEnded,
+                             SchedulingPoint, QuantumExpired>;
 
 class SimulationEvent {
 public:

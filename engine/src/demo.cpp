@@ -16,6 +16,10 @@ struct PrintPayload {
     void operator()(kernelx::ContextSwitchCompleted) const { std::cout << "ContextSwitchCompleted"; }
     void operator()(kernelx::CpuDispatch) const { std::cout << "CpuDispatch"; }
     void operator()(kernelx::CpuSliceEnded) const { std::cout << "CpuSliceEnded"; }
+    void operator()(kernelx::SchedulingPoint) const { std::cout << "SchedulingPoint"; }
+    void operator()(kernelx::QuantumExpired e) const {
+        std::cout << "QuantumExpired P" << kernelx::number(e.pid);
+    }
     void operator()(kernelx::TimerInterrupt) const { std::cout << "TimerInterrupt"; }
 };
 }

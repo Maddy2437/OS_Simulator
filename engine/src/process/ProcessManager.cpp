@@ -20,7 +20,8 @@ ProcessManager::ProcessManager(Tick switch_cost, ReadySelector selector)
     });
     handlers.register_handler<ContextSwitchCompleted>([this](auto e) {
         observe(e.pid);
-        cpu_.finish_switch(engine_, e.pid);
+        const auto next = scheduler_ ? scheduler_->confirm(engine_.now(), ready_, table_, e.pid) : e.pid;
+        cpu_.finish_switch(engine_, e.pid, next);
     });
     handlers.register_handler<CpuDispatch>([this](auto e) {
         observe(e.pid);
@@ -42,6 +43,22 @@ ProcessManager::ProcessManager(Tick switch_cost, ReadySelector selector)
     });
 }
 
+ProcessManager::ProcessManager(Scheduler scheduler, Tick switch_cost) : ProcessManager(switch_cost) {
+    scheduler_.emplace(std::move(scheduler));
+    cpu_.quantum_ = scheduler_->quantum();
+    engine_.dispatcher().register_handler<SchedulingPoint>([this](auto) {
+        charge_cpu();
+        decision_pending_ = false;
+        schedule_cpu();
+    });
+    engine_.dispatcher().register_handler<QuantumExpired>([this](auto e) {
+        observe(e.pid);
+        if (cpu_.running() != e.pid) throw std::logic_error("stale quantum");
+        expired_ = true;
+        request_decision();
+    });
+}
+
 void ProcessManager::check_command() const {
     if (engine_.status() == SimulationStatus::Failed) throw std::logic_error("reset failed simulation");
     if (engine_.status() == SimulationStatus::Running) throw std::logic_error("command during dispatch");
@@ -57,6 +74,11 @@ void ProcessManager::reset() {
     table_ = ProcessTable{};
     ready_.clear();
     cpu_ = ContextSwitchManager(cpu_.overhead());
+    decision_pending_ = expired_ = false;
+    if (scheduler_) {
+        scheduler_->reset();
+        cpu_.quantum_ = scheduler_->quantum();
+    }
 }
 
 void ProcessManager::charge_cpu() {
@@ -90,8 +112,7 @@ ProcessControlBlock& ProcessManager::active(ProcessId pid) {
     auto& pcb = table_.edit(pid);
     if (cpu_.running() != pid) throw std::logic_error("operation requires the running process");
     // Another event may precede a slice endpoint at the same virtual timestamp.
-    if (pcb.remaining == 0 || (pcb.program.io && !pcb.planned_io_issued &&
-                              pcb.pc == pcb.program.io->after_cpu)) {
+    if (expired_ || pcb.current_burst() == 0) {
         throw std::logic_error("process the pending CPU endpoint first");
     }
     return pcb;
@@ -104,6 +125,9 @@ void ProcessManager::make_ready(ProcessControlBlock& pcb, Cause cause) {
     if (cause == Cause::Admit) kind = ProcessKind::ProcessAdmitted;
     if (cause == Cause::Preempt) kind = ProcessKind::ProcessPreempted;
     emit(pcb.pid, kind);
+    if (cause != Cause::Preempt && scheduler_ && scheduler_->preemptive() && cpu_.running()) {
+        request_decision();
+    }
 }
 
 void ProcessManager::try_dispatch() {
@@ -111,9 +135,38 @@ void ProcessManager::try_dispatch() {
     // selector failures and switch deadline errors always stop the kernel.
     if (engine_.status() != SimulationStatus::Running) return;
     if (cpu_.running() || cpu_.target() || ready_.empty()) return;
+    if (scheduler_) return request_decision();
     const auto pid = selector_ ? selector_(ready_, table_, engine_.now()) : ready_.entries().front();
     if (!ready_.contains(pid)) throw std::logic_error("selector returned a non-ready PID");
     cpu_.select(engine_, pid);
+}
+
+void ProcessManager::request_decision() {
+    if (decision_pending_) return;
+    // Follow the same-tick arrivals, wakeups and endpoints already on the heap.
+    engine_.schedule(engine_.now(), SchedulingPoint{});
+    decision_pending_ = true;
+}
+
+void ProcessManager::schedule_cpu() {
+    const auto now = engine_.now();
+    if (expired_) {
+        auto& owner = table_.edit(cpu_.running().value());
+        cpu_.stop(engine_, owner, true);
+        make_ready(owner, Cause::Preempt);
+        scheduler_->expired(now, owner.pid);
+        expired_ = false;
+    }
+    if (ready_.empty() || cpu_.target()) return;
+    const auto running = cpu_.running();
+    const auto next = scheduler_->choose(now, ready_, table_, running);
+    if (next == running) return;
+    if (running) {
+        auto& owner = table_.edit(*running);
+        cpu_.stop(engine_, owner, false);
+        make_ready(owner, Cause::Preempt);
+    }
+    cpu_.select(engine_, next);
 }
 
 void ProcessManager::dispatch(ProcessId pid) {
@@ -183,7 +236,10 @@ void ProcessManager::finish(ProcessControlBlock& pcb, Cause cause, bool at_endpo
     if (pcb.state == ProcessState::Terminated) throw std::logic_error("already terminated");
     if (cpu_.target() == pcb.pid) cpu_.cancel_switch(engine_);
     emit(pcb.pid, ProcessKind::ProcessTerminated);
-    if (cpu_.running() == pcb.pid) cpu_.stop(engine_, pcb, at_endpoint);
+    if (cpu_.running() == pcb.pid) {
+        cpu_.stop(engine_, pcb, at_endpoint || expired_);
+        expired_ = false;
+    }
     if (pcb.state == ProcessState::Ready && !ready_.remove(pcb.pid)) {
         throw std::logic_error("lost ready process");
     }

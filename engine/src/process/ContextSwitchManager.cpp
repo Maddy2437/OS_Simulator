@@ -27,9 +27,10 @@ void ContextSwitchManager::select(SimulationEngine& engine, ProcessId pid) {
     target_ = pid;
 }
 
-void ContextSwitchManager::finish_switch(SimulationEngine& engine, ProcessId pid) {
-    if (target_ != pid) throw std::logic_error("switch target mismatch");
-    pending_ = engine.schedule(engine.now(), CpuDispatch{pid});
+void ContextSwitchManager::finish_switch(SimulationEngine& engine, ProcessId reserved, ProcessId recipient) {
+    if (target_ != reserved) throw std::logic_error("switch target mismatch");
+    pending_ = engine.schedule(engine.now(), CpuDispatch{recipient});
+    target_ = recipient;
 }
 
 void ContextSwitchManager::cancel_switch(SimulationEngine& engine) {
@@ -42,12 +43,14 @@ void ContextSwitchManager::cancel_switch(SimulationEngine& engine) {
 
 void ContextSwitchManager::start(SimulationEngine& engine, const ProcessControlBlock& pcb) {
     if (target_ != pcb.pid || running_) throw std::logic_error("invalid CPU reservation");
-    Tick length = pcb.remaining;
-    if (pcb.program.io && !pcb.planned_io_issued) {
-        length = pcb.program.io->after_cpu - pcb.pc;
-    }
+    const auto length = pcb.current_burst();
     if (length <= 0) throw std::logic_error("empty CPU slice");
-    pending_ = engine.schedule(checked_deadline(engine.now(), length), CpuSliceEnded{pcb.pid});
+    // A natural boundary wins ties. Never leave a second timer behind.
+    if (quantum_ && *quantum_ < length) {
+        pending_ = engine.schedule(checked_deadline(engine.now(), *quantum_), QuantumExpired{pcb.pid});
+    } else {
+        pending_ = engine.schedule(checked_deadline(engine.now(), length), CpuSliceEnded{pcb.pid});
+    }
     started_at_ = accounted_at_ = engine.now();
     pc_start_ = pcb.pc;
     running_ = pcb.pid;
@@ -58,7 +61,7 @@ void ContextSwitchManager::replace_program(SimulationEngine& engine, ProcessCont
                                            ProcessConfig program) {
     program.validate();
     const auto first_slice = program.io ? program.io->after_cpu : program.burst;
-    (void)checked_deadline(engine.now(), first_slice);
+    (void)checked_deadline(engine.now(), quantum_ && *quantum_ < first_slice ? *quantum_ : first_slice);
     engine.schedule(engine.now(), ProcessEvent{pcb.pid, ProcessKind::ProgramReplaced});
     stop(engine, pcb, false);
     pcb.program = std::move(program);

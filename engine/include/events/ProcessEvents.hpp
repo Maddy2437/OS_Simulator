@@ -38,6 +38,13 @@ struct CpuDispatch {
     ProcessId pid{};
     bool operator==(const CpuDispatch&) const = default;
 };
+struct SchedulingPoint {
+    bool operator==(const SchedulingPoint&) const = default;
+};
+struct QuantumExpired {
+    ProcessId pid{};
+    bool operator==(const QuantumExpired&) const = default;
+};
 struct CpuSliceEnded {
     ProcessId pid{};
     bool operator==(const CpuSliceEnded&) const = default;
