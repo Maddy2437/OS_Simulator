@@ -112,16 +112,25 @@ translation path inside the [memory subsystem](MEMORY_MANAGEMENT.md).
 
 ```mermaid
 flowchart TD
-    PM["ProcessManager"] --> MM["MemoryManager"]
+    Run["Paging experiments"] --> PM["ProcessManager"]
+    PM --> MM["MemoryManager"]
     MM --> RAM["PhysicalMemory"]
     RAM --> Frames["FrameAllocator"]
     MM --> Spaces["VirtualAddressSpace per PID"]
     Spaces --> Table["PageTable"]
     Table --> Entry["PageTableEntry"]
     MM --> Translator["AddressTranslator"]
-    Translator --> Table
+    Translator --> Cache["TLB by PID and VPN"]
+    Cache -->|Miss| Table
+    Translator -->|Bypass| Table
+    Cache -->|Hit| RAM
+    MM --> Fault["Demand fault handler"]
+    Fault --> Frames
+    Fault -->|Full| Replacement["PageReplacementManager"]
+    Replacement --> Policy["FIFO, LRU or Optimal"]
+    Policy -->|Eligible owners| Frames
     Translator --> RAM
-    MM --> Stats["MemoryStatistics"]
+    MM --> Stats["MemoryStatistics and MemoryPerformance"]
     MM --> Kernel["SimulationEngine"]
     Kernel --> History["EventLogger"]
 ```
@@ -132,8 +141,12 @@ flowchart TD
 | MemoryManager | Coordinate space lifetime, mapping, permissions, access results, event details and detached snapshots. Only ProcessManager can create, replace, destroy or reset live spaces. |
 | PhysicalMemory and FrameAllocator | Check frame bounds, reverse ownership and physical arithmetic. Allocate only sparse metadata. |
 | VirtualAddressSpace and PageTable | Store a byte limit and single-level map per PID. An optional PFN encodes presence separately from permissions and access bits. |
-| AddressTranslator | Split addresses, validate the process and range, consult the PTE, check rights and verify frame ownership before marking access bits. |
-| MemoryStatistics | Partition access attempts into successes and fault reasons. Capacity comes from live frame ownership. |
+| AddressTranslator | Split addresses, validate the process and range, consult the TLB or PTE, check rights and verify frame ownership before marking access bits. |
+| Tlb | Cache frame and permissions by PID and VPN. Use a stable reference to the live PTE for bit updates. Invalidate lines before changing or erasing mappings. |
+| PageReplacementManager | Dispatch residency changes to a policy. Score live frame owners by arrival, recency or offline next use. |
+| Demand fault handler | Use the existing allocator, map and unmap paths to service a permitted reservation, recording dirty writes before frame reuse. |
+| MemoryStatistics and MemoryPerformance | Count attempts, recoveries, TLB outcomes, residency and physical evictions. Capacity comes from live frame ownership. |
+| PagingExperiment | Run independent process managers with the same trace. Preserve actual addresses, replacement decisions and kernel events for [analysis](PAGING_PERFORMANCE.md). |
 
 The engine payload references a compact event description. The memory
 owner holds the associated details. Only the kernel schedules work and
@@ -144,12 +157,11 @@ combined lifecycle notifications and access trace.
 
 | Component | Responsibility |
 | --- | --- |
-| TLB and page replacement | Cache translations and select victims on physical exhaustion in the next milestone. |
 | SnapshotManager | Capture and restore complete kernel and domain state, including pending work and sequence counters. |
 
 ## Source layout
 
 - `engine/include/{core,events,process,scheduler,memory}/` defines public interfaces. Implementations mirror them under `engine/src/`.
-- `engine/src/demo.cpp` registers kernel scenario handlers and `engine/src/process_demo.cpp` drives process management. `engine/src/schedule.cpp` accepts scheduling experiments. `engine/src/memory_demo.cpp` exercises paging on a scheduled workload. `engine/tests/` and `engine/benchmarks/` link the same library.
+- `engine/src/demo.cpp` registers kernel scenario handlers and `engine/src/process_demo.cpp` drives process management. `engine/src/schedule.cpp` accepts scheduling experiments. `engine/src/memory_demo.cpp` exercises manual paging on a scheduled workload. `engine/src/paging.cpp` prints demand paging experiments. `engine/tests/` and `engine/benchmarks/` link the same library.
 - `frontend/src/` contains the dashboard, setup guide and UI preferences. It currently has no connection to the native library.
 - `docs/ENGINE_INTERFACE.md` is a future contract. The browser service and WASM bindings remain unimplemented.

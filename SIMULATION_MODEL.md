@@ -86,7 +86,7 @@ kill behavior and the simplified calls.
 
 ## Memory events
 
-The new [memory operations](MEMORY_MANAGEMENT.md) follow the process
+The [memory operations](MEMORY_MANAGEMENT.md) follow the process
 command model. An operation changes state synchronously and queues facts
 at the current integer tick. The normal insertion sequence orders them
 behind older work at that tick. A paused run stays paused. Use step,
@@ -94,7 +94,7 @@ run or resume to deliver the notices. Accesses, faults and allocation
 cost zero virtual ticks. The memory handler charges only elapsed CPU
 time, so multiple same-tick notifications cannot charge CPU work twice.
 
-| Operation | Kernel history in insertion order |
+| Operation | Kernel history with manual mapping and caching disabled |
 | --- | --- |
 | Create or fork | ProcessCreated carries AddressSpaceCreated before the new PID's arrival. |
 | Reserve, map or combined allocation | PageAllocated records a reservation. PageMapped records the resident PTE. The combined call emits both in that order. |
@@ -109,8 +109,8 @@ Use `memory_kind(event.payload())` to inspect memory facts. Creation and
 termination each commit the PCB and address-space change in one typed
 ProcessEvent. This preserves the original scheduler order and process
 demo's 36 events. Other notices use MemoryEvent. For a standalone notice,
-`os.memory().detail(notice)` returns the page change, translation result
-or exec space limit at the time of the operation. The subject identifies
+`os.memory().detail(notice)` returns the immutable detail, such as a page
+change, translation, TLB entry, reference, replacement or exec limit at the time of the operation. The subject identifies
 the attempted PID even if it never existed. InvalidSpace remains in the
 kernel trace without attaching to a PCB created later.
 
@@ -118,6 +118,43 @@ The detail index is local to the run. Copy details together with events
 before reset. The index refers to immutable data and has no scheduling
 role. Memory operations never create a second clock or queue. A rejected
 mapping or exhausted allocation emits no successful mapping notification.
+
+### Demand and TLB notices
+
+With caching or demand mode enabled, each initial Success or NotPresent
+emits PageReference with the per-run sequence, PID, VA and operation.
+TlbHit or TlbMiss carries the initial translation when a lookup occurred.
+Invalid PIDs and out-of-range bytes bypass lookup. A denied or unallocated
+access can have a TLB notice but no PageReference. Its MemoryAccess,
+PageFault and optional PermissionViolation follow the manual order.
+
+For an eligible demand fault, the following list gives insertion order.
+All facts use the same tick and the usual kernel sequence IDs.
+
+1. PageReference, optional TlbMiss and PageFault. The fault records the
+   original absence. Its translation has no physical address.
+2. With a victim, emit DirtyPageWriteBack if dirty, TlbInvalidated if
+   cached, PageUnmapped, PageEvicted and PageReplacement. Eviction and
+   write-back identify the old owner. Replacement identifies the requester.
+   All three replacement details include both pages, PFN, policy and dirty flag.
+3. PageMapped and PageLoaded record the incoming mapping. Explicit maps
+   also emit PageLoaded in this mode. A failed service skips eviction,
+   mapping and cache insertion.
+4. On a successful cache miss, emit TlbEntryEvicted only for capacity
+   displacement, then TlbEntryInserted. Retry makes no second lookup.
+5. MemoryAccess records the final translation and resolution, including
+   Exhausted or NoEligibleVictim when the page remains absent.
+
+A permitted resident hit emits PageReference, optional TlbHit and
+MemoryAccess. A resident TLB miss also follows step 4. Invalidation
+precedes protection changes, unmapping and release. Exec and teardown
+remove all owner lines in VPN order before page cleanup. Flushing all
+lines uses PID then VPN order. These notices consume zero ticks.
+
+The [experiment runner](PAGING_PERFORMANCE.md) uses existing timer
+interrupts to pause for each request. It copies the run's immutable
+details alongside the kernel history so an event index remains usable
+after the process manager goes out of scope.
 
 ## CPU scheduling at a shared timestamp
 

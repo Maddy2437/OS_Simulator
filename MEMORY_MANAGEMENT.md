@@ -5,7 +5,10 @@ permissions and access metadata. It does **not** store program bytes.
 A read resolves an address, a write also marks the page dirty, and an
 execute request checks instruction-fetch permission. None runs host code.
 
-## Run the six scenarios
+For demand paging, TLB caching, dirty evictions and the Belady comparison,
+see the [paging guide](PAGING_PERFORMANCE.md).
+
+## Run the six manual mapping scenarios
 
 ```bash
 cmake -S . -B build-Release -DCMAKE_BUILD_TYPE=Release
@@ -43,6 +46,9 @@ physical memory construction and before accepting a process limit.
 | page_size | 256 bytes | Positive power of two |
 | physical_bytes | 16,384 | Positive, page aligned, fits physical width |
 | max_virtual_bytes | 65,536 | Positive, page aligned, fits virtual width |
+| tlb_capacity | 0 | Zero bypasses translation caching. A positive capacity enables LRU caching across PIDs. |
+| replacement | Manual | Manual, FreeOnly, Fifo, Lru or Optimal |
+| scope | Global | Global allows any resident victim. Local limits eviction to the requester. |
 | ProcessConfig.memory_bytes | 0 | Zero selects the configured maximum. A positive value gives an exact per-image limit up to that maximum. |
 
 The defaults give 64 physical frames and up to 256 VPNs per process.
@@ -75,7 +81,7 @@ lookup for P allocated virtual pages.
 | Page state | Entry | Frame | Access outcome |
 | --- | --- | --- | --- |
 | Unallocated | Absent | None | Unmapped |
-| Reserved | Present as a table row | None | NotPresent |
+| Reserved | Present as a table row | None | NotPresent in manual mode. Demand mode checks rights before loading. |
 | Resident | Present as a table row | Owned PFN | Permission check, then translation |
 
 The PTE's optional PFN encodes its present bit. Frame zero is valid.
@@ -103,8 +109,8 @@ allocation leaves no new virtual page.
 
 [AddressTranslator](engine/src/memory/AddressTranslator.cpp) splits a
 virtual address for diagnostics, checks the address space and exact byte
-limit before indexing, then checks reservation, presence, permissions and
-physical ownership in order. For page size S the calculations are
+limit before indexing, and checks permissions and reverse frame ownership
+on both TLB and page-table paths. For page size S the calculations are
 
 - VPN = floor(VA / S)
 - Offset = VA mod S
@@ -116,7 +122,7 @@ physical_bytes / S and an offset below S guarantee a representable PA.
 
 The result includes PID, original address, VPN, offset, access type,
 kernel tick, status and optional PFN and PA. Only Success has a PA.
-PermissionDenied retains the known PFN for inspection. Failed accesses
+PermissionDenied retains the PFN if resident. Failed accesses
 do not set reference or dirty bits. An inconsistent reverse owner is
 an internal invariant error rather than a simulated user fault.
 
@@ -125,13 +131,14 @@ an internal invariant error rather than a simulated user fault.
 | InvalidSpace | Unknown or terminated PID | Check lifecycle and PID |
 | InvalidAddress | Byte outside the process limit | Correct the address |
 | Unmapped | Legal VPN with no reservation | Allocate a page if intended |
-| NotPresent | Reservation without a resident frame | Map the page and retry |
-| PermissionDenied | Resident page forbids the requested operation | Review access intent and permissions |
+| NotPresent | Reservation without a resident frame | Map and retry in manual mode or inspect the demand resolution |
+| PermissionDenied | Page forbids the requested operation | Review access intent and permissions |
 
 Fault handling records one PageFault with PID, VA, VPN, access type,
-reason and tick. It returns control to the caller with no automatic
-retry, process kill, disk wait, replacement or simulated time charge.
-A caller can resolve a nonresident page explicitly.
+reason and tick. Demand modes handle permitted NotPresent faults through
+the same map path and retry once on success. The reference retains the
+original fault and the final translation. In default Manual mode, the
+caller controls mapping and retry.
 
 ```cpp
 #include "process/ProcessManager.hpp"
@@ -167,19 +174,22 @@ kill and pre-admission rejection all release pages in ascending VPN order.
 Reset clears spaces, ownership, counters, events and details together.
 
 `snapshot()` returns detached values for configuration, physical capacity,
-owners, utilization, statistics and spaces ordered by PID. Each space
+owners, utilization, statistics, performance, cached translations and
+spaces ordered by PID. Each space
 includes its byte limit, page count, resident and unmapped counts, entries
 and frame IDs in VPN order. Unmapped count is total minus resident, so it
 includes reservations without a frame. Utilization is 100 × allocated / total.
 
 Read, write and execute counts include rejected attempts. Their sum equals
-successes plus faults. The five fault-reason counters partition the faults.
+successes plus faults minus resolved demand faults. The five fault-reason
+counters partition the faults.
 A permission violation is counted once even though two notices describe it.
 Totals and `faults()` survive process exit until reset. Take a snapshot before
 exit to preserve that process's table. Copy event details before another
 memory command if retaining them. See [event ordering](SIMULATION_MODEL.md)
 and [tests](TESTING.md) for trace and replay semantics.
 
-The translator, reverse frame ownership and explicit mapping changes
-provide integration points for later TLB lookup, invalidation and victim
-selection. Day 5 has no TLB, replacement algorithm, swap or byte backing.
+The [paging counters](PAGING_PERFORMANCE.md) separate page misses from
+translation-cache misses. A miss in a warm resident set can succeed
+immediately via the page table. Check `references()` to inspect both
+outcomes for each operation.

@@ -7,16 +7,17 @@ The simulator models OS decisions in virtual time. It does not execute processes
 
 [Repository](https://github.com/Maddy2437/OS_Simulator) · [Milestone status](PROJECT_STATUS.md) · [Architecture](ARCHITECTURE.md) · [Test guide](TESTING.md)
 
-### What works on Day 5
+### What works on Day 6
 
+- **[Paging experiments](PAGING_PERFORMANCE.md)** — a process-tagged LRU TLB, demand faults, FIFO, LRU, offline Optimal, dirty write-backs and per-reference comparisons.
 - **[Virtual memory](MEMORY_MANAGEMENT.md)** — per-process page tables, sparse physical frames, read/write/execute checks, page faults, cleanup and inspection.
 - **[CPU scheduling](CPU_SCHEDULING.md)** — six native policies, custom jobs, I/O, adjustable quantum and switching cost, event-derived Gantt timelines, decision explanations and [performance metrics](SCHEDULING_METRICS.md).
 - **Process management** — typed PIDs, inspectable PCBs, automatic admission, one CPU, FIFO selection, context-switch cost, preemption, I/O and simulated fork, exec, wait and exit.
 - **Native kernel** — monotonic virtual time, typed callbacks, deterministic scheduling, step, bounded runs, pause, resume, reset and inspectable execution outcomes.
 - **Dashboard** — responsive module previews and setup help. The browser remains disconnected from the native engine.
-- **Verification** — 143 GoogleTest cases, 1,200 independent schedule checks, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
+- **Verification** — 172 GoogleTest cases, 300 independent paging comparisons, 1,200 independent schedule checks, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
 
-The goal is to let students follow OS decisions and engineers inspect the C++ behind them. TLB and replacement algorithms, time travel, WebAssembly and deployment are planned. No API key or application server is required.
+The goal is to let students follow OS decisions and engineers inspect the C++ behind them. Time travel, WebAssembly and deployment are planned. No API key or application server is required.
 
 ### Try the native demo
 
@@ -31,6 +32,19 @@ ctest --test-dir build --output-on-failure
 ./build/engine/kernelx_process_demo
 ./build/engine/kernelx_demo
 ```
+
+### Compare page replacement
+
+```bash
+./build/engine/kernelx_paging --demo
+./build/engine/kernelx_paging --belady
+./build/engine/kernelx_paging --file engine/examples/isolation.trace --frames 2 --tlb 4
+./build/engine/kernelx_paging --trace 1,2,1,3,1,2 --frames 2 --tlb 1 --policy lru
+```
+
+On the classic trace, FIFO faults rise from 9 to 10 when memory grows
+from three to four frames. Check step 7 in the [execution tables](PAGING_PERFORMANCE.md)
+to see how the load order causes the extra fault.
 
 ### Trace a virtual address
 

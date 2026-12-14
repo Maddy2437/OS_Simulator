@@ -25,7 +25,7 @@ to the unpacked source.
 
 ## Coverage
 
-The native test executable contains 143 cases in 33 suites. Day 1's 19 cases
+The native test executable contains 172 cases in 39 suites. Day 1's 19 cases
 remain unchanged in `engine/tests/core_tests.cpp`. The 21 Day 2 additions live in
 `dispatcher_tests.cpp` and `kernel_tests.cpp` in the same directory.
 
@@ -122,7 +122,7 @@ ctest --test-dir build-Release -R '^Memory' --output-on-failure
 | Suite | Cases | Checks |
 | --- | ---: | --- |
 | MemoryConfig | 3 | Defaults, exact process limits, sizes, alignment and address widths |
-| MemoryFrames | 2 | Lowest free and pinned frames, ownership, exhaustion, release and reset |
+| MemoryFrames | 2 | Lowest free and explicitly requested frames, ownership, exhaustion, release and reset |
 | MemoryPageTable | 5 | Entry lifecycle, invalid operations, byte boundaries, large sizes and distinct missing-space outcomes |
 | MemoryTranslation | 5 | Exact addresses, isolation, every offset with reversed frames, 64-bit arithmetic and all eight permission combinations |
 | MemoryFaults | 3 | Unmapped versus nonresident, invalid addresses, unknown PIDs and protection failures |
@@ -146,6 +146,48 @@ mapping to PA 1322 and 42, C and D with missing and denied accesses,
 E with all 64 frames occupied, and F with release and reuse. The demo
 checks actual results and returns nonzero if its invariants fail.
 
+### Day 6 coverage
+
+The 29 paging cases exercise the [memory pipeline](PAGING_PERFORMANCE.md).
+The original 143 cases run with their existing settings.
+
+```bash
+ctest --test-dir build-Release -R '^Paging' --output-on-failure
+./build-Release/engine/kernelx_paging --demo
+./build-Release/engine/kernelx_paging --belady
+python3 engine/tests/paging_oracle.py ./build-Release/engine/kernelx_paging
+```
+
+| Suite | Cases | Checks |
+| --- | ---: | --- |
+| PagingTlb | 5 | Capacity, updates, process tags, LRU displacement, invalidation, flush and reset |
+| PagingPolicy | 4 | Load and reference order, local eligibility, next use, ties, reset and incomplete input |
+| PagingAccess | 5 | Exact offsets, cached permissions, partial pages, stale frame prevention and rejected operations |
+| PagingFault | 3 | Exhaustion, local selection, no eligible victim, dirty eviction order and retry counts |
+| PagingLifecycle | 4 | Explicit mapping changes, fork, exec, termination, reset, scheduler integration and 2,000 seeded operations |
+| PagingTrace | 8 | File input, strict replay, zero denominators, exact frames and victims, comparison, cache independence and exhaustive Optimal validation |
+
+The A–J demo uses the same C++ operations as the tests. A–C access
+VA 554 from two processes and force a remap. D–F run 1,2,1,3,1,2 on
+two frames with 5, 4 and 4 faults. G–H evict one dirty page. I compares
+all six Belady runs. J terminates P1 and retains only the peer's line
+and frame.
+
+The [trace tests](engine/tests/paging_trace_tests.cpp) check each frame
+transition against fixed expected sequences. They branch over every
+possible victim for all 729 six-step strings of three page numbers in
+two frames. Optimal must reach the minimum fault count in every case.
+A 4,096-reference cycle over eight resident pages with four cache slots
+produces 4,096 misses and eight faults. Repeated comparisons include
+events, immutable details, faults, results and final snapshots.
+
+The optional [Python checker](engine/tests/paging_oracle.py) uses only
+the standard library. Seed 6091 generates 100 files with 64 operations
+each, one to four processes, one to eight frames and varying TLB sizes
+including zero. An independent list-based model checks before and after
+frames, victims, write-backs, physical bytes, cache outcomes, totals
+and printed ratios across 300 policy runs and 19,200 reference rows.
+
 ### Kernel determinism checks
 
 - Three runs of 500 arrivals over 17 ticks match an independent stable sort.
@@ -162,7 +204,7 @@ checks actual results and returns nonzero if its invariants fail.
 Run just the focused cases with
 `ctest --test-dir build-Debug -R 'Determinism|RepeatedWorkload|ReverseTimestamps|Followups' --output-on-failure`.
 
-Day 2 through Day 5 verification also ran the entire test binary under GCC AddressSanitizer
+Day 2 through Day 6 verification also ran the entire test binary under GCC AddressSanitizer
 and UndefinedBehaviorSanitizer. This environment prevented LeakSanitizer from
 running during test discovery. Leak detection was disabled for both discovery
 and execution, so leak checking remains unverified. See the [daily log](DAILY_LOG.md)
