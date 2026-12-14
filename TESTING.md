@@ -12,7 +12,8 @@ for mode in Debug Release; do
   "./build-$mode/engine/kernelx_demo" &&
   "./build-$mode/engine/kernelx_process_demo" &&
   "./build-$mode/engine/kernelx_schedule" --scenario D --algorithm srtf &&
-  "./build-$mode/engine/kernelx_schedule" --scenario A --compare || exit 1
+  "./build-$mode/engine/kernelx_schedule" --scenario A --compare &&
+  "./build-$mode/engine/kernelx_memory_demo" || exit 1
 done
 ```
 
@@ -24,7 +25,7 @@ to the unpacked source.
 
 ## Coverage
 
-The native test executable contains 111 cases in 25 suites. Day 1's 19 cases
+The native test executable contains 143 cases in 33 suites. Day 1's 19 cases
 remain unchanged in `engine/tests/core_tests.cpp`. The 21 Day 2 additions live in
 `dispatcher_tests.cpp` and `kernel_tests.cpp` in the same directory.
 
@@ -107,6 +108,44 @@ every tick of useful work, idle and switching plus switch counts. Inputs
 include one to eight jobs, I/O, mixed signed priorities, quanta 1–5
 and switch costs 0–4. The production simulator remains event driven.
 
+### Day 5 coverage
+
+The 32 additional GoogleTests cover the memory data model, translation,
+lifecycle integration and replay. Run them independently after the build.
+
+```bash
+./build-Release/engine/kernelx_tests --gtest_filter='Memory*.*'
+ctest --test-dir build-Release -R '^Memory' --output-on-failure
+./build-Release/engine/kernelx_memory_demo
+```
+
+| Suite | Cases | Checks |
+| --- | ---: | --- |
+| MemoryConfig | 3 | Defaults, exact process limits, sizes, alignment and address widths |
+| MemoryFrames | 2 | Lowest free and pinned frames, ownership, exhaustion, release and reset |
+| MemoryPageTable | 5 | Entry lifecycle, invalid operations, byte boundaries, large sizes and distinct missing-space outcomes |
+| MemoryTranslation | 5 | Exact addresses, isolation, every offset with reversed frames, 64-bit arithmetic and all eight permission combinations |
+| MemoryFaults | 3 | Unmapped versus nonresident, invalid addresses, unknown PIDs and protection failures |
+| MemoryAllocation | 3 | Atomic failures, recovery after exhaustion, snapshot independence and utilization |
+| MemoryLifecycle | 6 | Creation, termination, fork, exec, blocking, reset and 1,000 seeded allocation operations |
+| MemoryEvents | 5 | Exact ordering, future PID regression, statistics, all six scheduling policies and deterministic replay |
+
+The [data tests](engine/tests/memory_data_tests.cpp) cover values through
+the largest unsigned 64-bit byte count. The [translation tests](engine/tests/memory_translation_tests.cpp)
+independently calculate the expected PA for every byte in a 4,096-byte
+space using shifts and masks. The mapping reverses 64 physical frames.
+The [integration tests](engine/tests/memory_integration_tests.cpp) check
+a reference set of free frames and all reverse mappings after each random
+operation with seed 5019. Twelve batch sizes must reproduce the reference
+history, detail records, translation results, faults, snapshots and kernel
+state. The six schedulers must preserve their charts, metrics and decisions
+with memory notices interleaved.
+
+The [worked scenarios](MEMORY_MANAGEMENT.md) cover A and B with VA 554
+mapping to PA 1322 and 42, C and D with missing and denied accesses,
+E with all 64 frames occupied, and F with release and reuse. The demo
+checks actual results and returns nonzero if its invariants fail.
+
 ### Kernel determinism checks
 
 - Three runs of 500 arrivals over 17 ticks match an independent stable sort.
@@ -123,7 +162,7 @@ and switch costs 0–4. The production simulator remains event driven.
 Run just the focused cases with
 `ctest --test-dir build-Debug -R 'Determinism|RepeatedWorkload|ReverseTimestamps|Followups' --output-on-failure`.
 
-Day 2 through Day 4 verification also ran the entire test binary under GCC AddressSanitizer
+Day 2 through Day 5 verification also ran the entire test binary under GCC AddressSanitizer
 and UndefinedBehaviorSanitizer. This environment prevented LeakSanitizer from
 running during test discovery. Leak detection was disabled for both discovery
 and execution, so leak checking remains unverified. See the [daily log](DAILY_LOG.md)

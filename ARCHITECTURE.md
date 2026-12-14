@@ -33,7 +33,8 @@ flowchart TD
     Analysis --> CPU
     Analysis --> Table
     Analysis --> Logger
-    Table -.-> Memory["Memory manager"]
+    Manager --> Memory["MemoryManager"]
+    Memory --> Engine
     State -.-> Snapshot["SnapshotManager"]
 ```
 
@@ -101,16 +102,54 @@ The [policy guide](CPU_SCHEDULING.md) and [measurement conventions](SCHEDULING_M
 cover the public API. The native CLI prints results directly. The dashboard
 will consume engine outputs in a later milestone.
 
+## Virtual memory
+
+Every ProcessManager owns a MemoryManager. It is constructed after the
+engine and holds a non-owning reference to it. The manager creates and
+destroys address spaces alongside process transitions. No scheduler has
+to know how to translate a page. This diagram shows ownership and the
+translation path inside the [memory subsystem](MEMORY_MANAGEMENT.md).
+
+```mermaid
+flowchart TD
+    PM["ProcessManager"] --> MM["MemoryManager"]
+    MM --> RAM["PhysicalMemory"]
+    RAM --> Frames["FrameAllocator"]
+    MM --> Spaces["VirtualAddressSpace per PID"]
+    Spaces --> Table["PageTable"]
+    Table --> Entry["PageTableEntry"]
+    MM --> Translator["AddressTranslator"]
+    Translator --> Table
+    Translator --> RAM
+    MM --> Stats["MemoryStatistics"]
+    MM --> Kernel["SimulationEngine"]
+    Kernel --> History["EventLogger"]
+```
+
+| Component | Responsibility |
+| --- | --- |
+| MemoryConfig and typed addresses | Validate widths, page geometry and exact byte limits. Distinguish VAs, PAs, VPNs and frame IDs in C++. |
+| MemoryManager | Coordinate space lifetime, mapping, permissions, access results, event details and detached snapshots. Only ProcessManager can create, replace, destroy or reset live spaces. |
+| PhysicalMemory and FrameAllocator | Check frame bounds, reverse ownership and physical arithmetic. Allocate only sparse metadata. |
+| VirtualAddressSpace and PageTable | Store a byte limit and single-level map per PID. An optional PFN encodes presence separately from permissions and access bits. |
+| AddressTranslator | Split addresses, validate the process and range, consult the PTE, check rights and verify frame ownership before marking access bits. |
+| MemoryStatistics | Partition access attempts into successes and fault reasons. Capacity comes from live frame ownership. |
+
+The engine payload references a compact event description. The memory
+owner holds the associated details. Only the kernel schedules work and
+advances time. See [event ordering](SIMULATION_MODEL.md) for the
+combined lifecycle notifications and access trace.
+
 ## Planned subsystems
 
 | Component | Responsibility |
 | --- | --- |
-| MemoryManager | Manage mappings, frames, TLB entries and replacement state. |
+| TLB and page replacement | Cache translations and select victims on physical exhaustion in the next milestone. |
 | SnapshotManager | Capture and restore complete kernel and domain state, including pending work and sequence counters. |
 
 ## Source layout
 
-- `engine/include/{core,events,process,scheduler}/` defines public interfaces. Implementations mirror them under `engine/src/`.
-- `engine/src/demo.cpp` registers kernel scenario handlers and `engine/src/process_demo.cpp` drives process management. `engine/src/schedule.cpp` accepts scheduling experiments. `engine/tests/` and `engine/benchmarks/` link the same library.
+- `engine/include/{core,events,process,scheduler,memory}/` defines public interfaces. Implementations mirror them under `engine/src/`.
+- `engine/src/demo.cpp` registers kernel scenario handlers and `engine/src/process_demo.cpp` drives process management. `engine/src/schedule.cpp` accepts scheduling experiments. `engine/src/memory_demo.cpp` exercises paging on a scheduled workload. `engine/tests/` and `engine/benchmarks/` link the same library.
 - `frontend/src/` contains the dashboard, setup guide and UI preferences. It currently has no connection to the native library.
 - `docs/ENGINE_INTERFACE.md` is a future contract. The browser service and WASM bindings remain unimplemented.

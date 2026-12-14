@@ -58,7 +58,7 @@ integer fields for compatibility. Conversion occurs at the event boundary.
 | Field | Meaning |
 | --- | --- |
 | `pid`, `parent` | Immutable identity and optional original parent. Parent links remain historical after death. |
-| `program` | Image name, positive CPU burst, priority, requested memory bytes and an optional I/O plan. Memory is metadata only. |
+| `program` | Image name, positive CPU burst, priority, requested memory bytes and an optional I/O plan. A zero request selects the configured maximum. A positive request sets the exact virtual limit. |
 | `state`, `transitions` | Current state and timestamped changes with old state, new state and cause. |
 | `pc`, `remaining` | Work consumed and left in this image. One CPU tick advances the simulated program counter by one. |
 | `cpu_time` | Lifetime CPU use for this PID. Inherited progress does not count as child usage. |
@@ -91,10 +91,15 @@ Creation validates a nonblank name, positive burst, arrival at or after the
 current tick and a valid optional I/O plan. It allocates a New PCB immediately,
 schedules ProcessCreated at the current tick and ProcessArrival at the requested
 tick. Admission occurs when the arrival is processed, even for a same-tick
-creation. This makes New observable. `terminate(pid)` rejects a New process or
+creation. This makes New observable. Each PCB receives a private empty address space
+at creation. Its virtual limit is checked before a PID is allocated.
+[Memory management](MEMORY_MANAGEMENT.md) describes mapping, inspection and
+fault handling. `terminate(pid)` rejects a New process or
 kills an admitted one. It removes queue membership, releases CPU ownership and
 cancels any pending arrival, I/O, execution deadline or reservation as appropriate.
 Repeated termination throws. A Terminated process never becomes runnable again.
+All exit paths release its frames and remove its address space. The completed
+PCB and kernel event history remain available until reset.
 
 ## Selection, switches and accounting
 
@@ -141,11 +146,14 @@ The simulation never sleeps. Checked deadlines reject signed time overflow.
 - `fork(parent)` requires the running process. The child inherits the current
   image, counter, remaining work, priority and planned I/O progress. It receives
   a new PID, fresh accounting and its own arrival at the current tick. The
-  parent keeps running. No pages, open files or host resources are copied.
+  parent keeps running. The child gets the same virtual byte limit and an
+  empty page table. No pages, open files or host resources are copied.
 - `exec(pid, config)` validates the replacement, closes the old CPU slice and
   starts the new image on the same CPU without a switch. It resets the program
   counter, remaining burst and planned I/O progress. PID, parent, arrival,
-  previous history and lifetime CPU time survive.
+  previous history and lifetime CPU time survive. A valid replacement releases
+  the prior mappings and starts a fresh address space. A rejected replacement
+  leaves both the old image and the old address space intact.
 - `wait(parent, child)` requires a running caller and a direct child. An already
   terminated child returns immediately. Otherwise the parent blocks until that
   particular child exits or is killed. Unrelated child exits cannot wake it.
@@ -178,5 +186,7 @@ timer with normal insertion ordering. If an earlier-inserted timer shares a
 tick with a due CPU endpoint, consume the endpoint before issuing a competing
 running-process command. Administrative termination can still cancel the endpoint.
 Use `reset()` on the manager to clear the table, CPU, event history, IDs and
-queue together. It retains the selector or policy, quantum and switch cost.
+queue together. Reset also clears all addresses, frame ownership, faults
+and counters. It retains memory configuration, the selector or policy,
+quantum and switch cost.
 Scheduler decisions and pending decision flags clear on reset.

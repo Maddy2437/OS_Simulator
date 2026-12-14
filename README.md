@@ -7,15 +7,16 @@ The simulator models OS decisions in virtual time. It does not execute processes
 
 [Repository](https://github.com/Maddy2437/OS_Simulator) · [Milestone status](PROJECT_STATUS.md) · [Architecture](ARCHITECTURE.md) · [Test guide](TESTING.md)
 
-### What works on Day 4
+### What works on Day 5
 
+- **[Virtual memory](MEMORY_MANAGEMENT.md)** — per-process page tables, sparse physical frames, read/write/execute checks, page faults, cleanup and inspection.
 - **[CPU scheduling](CPU_SCHEDULING.md)** — six native policies, custom jobs, I/O, adjustable quantum and switching cost, event-derived Gantt timelines, decision explanations and [performance metrics](SCHEDULING_METRICS.md).
 - **Process management** — typed PIDs, inspectable PCBs, automatic admission, one CPU, FIFO selection, context-switch cost, preemption, I/O and simulated fork, exec, wait and exit.
 - **Native kernel** — monotonic virtual time, typed callbacks, deterministic scheduling, step, bounded runs, pause, resume, reset and inspectable execution outcomes.
 - **Dashboard** — responsive module previews and setup help. The browser remains disconnected from the native engine.
-- **Verification** — 111 GoogleTest cases, 1,200 independent schedule checks, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
+- **Verification** — 143 GoogleTest cases, 1,200 independent schedule checks, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
 
-The goal is to let students follow OS decisions and engineers inspect the C++ behind them. Paging, TLB and replacement algorithms, time travel, WebAssembly and deployment are planned. No API key or application server is required.
+The goal is to let students follow OS decisions and engineers inspect the C++ behind them. TLB and replacement algorithms, time travel, WebAssembly and deployment are planned. No API key or application server is required.
 
 ### Try the native demo
 
@@ -30,6 +31,21 @@ ctest --test-dir build --output-on-failure
 ./build/engine/kernelx_process_demo
 ./build/engine/kernelx_demo
 ```
+
+### Trace a virtual address
+
+```bash
+./build/engine/kernelx_memory_demo
+./build/engine/kernelx_tests --gtest_filter='Memory*.*'
+```
+
+P1 and P2 both access byte 554. Their tables map VPN 2 to frames 5
+and 0 respectively. With 256-byte pages, each translation keeps offset
+42 and produces a different physical address, 1322 or 42. The demo then
+checks fault reporting, exhausted frames and process cleanup. The
+[model and example](MEMORY_MANAGEMENT.md) explain how to map a page
+and retry a failed access. The simulator models addresses and access
+metadata without a backing byte array.
 
 ### Compare CPU schedulers
 

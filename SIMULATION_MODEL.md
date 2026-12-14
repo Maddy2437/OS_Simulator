@@ -16,7 +16,7 @@ Each `SimulationEvent` holds a nonnegative timestamp, a positive 64-bit unsigned
 insertion sequence and a tagged `Payload`. The original alternatives are
 `ProcessArrival{pid}`, `TimerInterrupt{}`, `IoRequest{pid}` and `IoCompleted{pid}`.
 Every PID must be positive. The process subsystem also uses ProcessEvent,
-ContextSwitchCompleted, CpuDispatch, CpuSliceEnded, SchedulingPoint and QuantumExpired. These model virtual
+ContextSwitchCompleted, CpuDispatch, CpuSliceEnded, SchedulingPoint, QuantumExpired and MemoryEvent. These model virtual
 processes. No host process creation or physical I/O occurs.
 
 ## Scheduling rules
@@ -83,6 +83,41 @@ delivered. An idle CPU with ready work makes its next selection inside a kernel
 handler. When several actions share a timestamp, sequence order still wins.
 The [process model](PROCESS_MANAGEMENT.md) specifies tie cases, time accounting,
 kill behavior and the simplified calls.
+
+## Memory events
+
+The new [memory operations](MEMORY_MANAGEMENT.md) follow the process
+command model. An operation changes state synchronously and queues facts
+at the current integer tick. The normal insertion sequence orders them
+behind older work at that tick. A paused run stays paused. Use step,
+run or resume to deliver the notices. Accesses, faults and allocation
+cost zero virtual ticks. The memory handler charges only elapsed CPU
+time, so multiple same-tick notifications cannot charge CPU work twice.
+
+| Operation | Kernel history in insertion order |
+| --- | --- |
+| Create or fork | ProcessCreated carries AddressSpaceCreated before the new PID's arrival. |
+| Reserve, map or combined allocation | PageAllocated records a reservation. PageMapped records the resident PTE. The combined call emits both in that order. |
+| Protect | PermissionsChanged contains the updated PTE. |
+| Access | MemoryAccess carries a result reference. Failure adds PageFault. A denied access also adds PermissionViolation for the same fault. |
+| Unmap or free | PageUnmapped preserves the former resident entry. PageFreed records the released reservation. A free emits only the applicable notices. |
+| Exit, rejection or kill | Free every entry in ascending VPN order. ProcessTerminated carries AddressSpaceDestroyed. |
+| Exec | ProgramReplaced precedes old-page cleanup, AddressSpaceDestroyed and AddressSpaceCreated. The PID survives. |
+| Reset | Discard the run, including its pending work and detail references. |
+
+Use `memory_kind(event.payload())` to inspect memory facts. Creation and
+termination each commit the PCB and address-space change in one typed
+ProcessEvent. This preserves the original scheduler order and process
+demo's 36 events. Other notices use MemoryEvent. For a standalone notice,
+`os.memory().detail(notice)` returns the page change, translation result
+or exec space limit at the time of the operation. The subject identifies
+the attempted PID even if it never existed. InvalidSpace remains in the
+kernel trace without attaching to a PCB created later.
+
+The detail index is local to the run. Copy details together with events
+before reset. The index refers to immutable data and has no scheduling
+role. Memory operations never create a second clock or queue. A rejected
+mapping or exhausted allocation emits no successful mapping notification.
 
 ## CPU scheduling at a shared timestamp
 
