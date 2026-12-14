@@ -72,13 +72,27 @@ void check_processes(const SimulationSnapshot& s) {
     if (cpu.running) {
         require(cpu.accounted_at == now, "unaccounted CPU time");
         if (!cpu.expired) {
-            const auto& payload = deadline(s.kernel, cpu.pending).payload();
+            const auto& endpoint = deadline(s.kernel, cpu.pending);
+            const auto& payload = endpoint.payload();
             const auto* end = std::get_if<CpuSliceEnded>(&payload);
             const auto* timer = std::get_if<QuantumExpired>(&payload);
             require((end && end->pid == cpu.running) || (timer && timer->pid == cpu.running && cpu.quantum),
                     "incorrect CPU deadline");
+            const auto& p = s.processes.at(*cpu.running);
+            const auto remaining = p.program.io && !p.planned_io_issued ? p.program.io->after_cpu - p.pc : p.remaining;
+            const auto due = endpoint.timestamp() - now;
+            if (end) require(due == remaining, "wrong end of burst");
+            else require(due < remaining && endpoint.timestamp() - cpu.started_at == *cpu.quantum,
+                         "wrong timer deadline");
         } else {
-            require(s.kernel.events.size() && cpu.pending <= s.kernel.last_issued, "lost quantum");
+            bool consumed = false;
+            for (auto i = s.kernel.events.size(); i > 0; --i) {
+                const auto& event = s.kernel.events.at(i - 1);
+                if (event.timestamp() != now) break;
+                const auto* timer = std::get_if<QuantumExpired>(&event.payload());
+                if (event.sequence() == cpu.pending && timer && timer->pid == cpu.running) consumed = true;
+            }
+            require(consumed && now - cpu.started_at == *cpu.quantum, "lost quantum");
         }
     } else if (cpu.target) {
         const auto& payload = deadline(s.kernel, cpu.pending).payload();
@@ -175,6 +189,8 @@ void check_memory(const SimulationSnapshot& s) {
                 frames.owners.at(line.frame) == line.page && residents.at(line.page) == line.permissions,
                 "stale TLB entry");
     }
+    require(frames.utilization == 100.0 * static_cast<double>(frames.allocated) /
+            static_cast<double>(frames.total), "frame utilization");
     const auto& r = m.replacement;
     using enum ReplacementAlgorithm;
     const bool ranked = config.replacement != Manual && config.replacement != FreeOnly;
@@ -194,9 +210,33 @@ void check_memory(const SimulationSnapshot& s) {
     const auto& a = v.statistics;
     require(a.faults == m.faults.size() && a.reads + a.writes + a.executes == m.references.size() &&
             a.successful + a.faults == m.references.size() + a.resolved, "translation counts");
-    require(stats.page_references == stats.page_hits + stats.page_faults &&
-            stats.tlb.hits + stats.tlb.misses == stats.tlb.lookups &&
-            stats.write_backs == stats.dirty_evictions, "performance counts");
+    MemoryStatistics recorded{};
+    MemoryPerformance performance{};
+    recorded.exhaustions = a.exhaustions;
+    performance.loads = stats.loads;
+    performance.tlb.evictions = stats.tlb.evictions;
+    performance.tlb.invalidations = stats.tlb.invalidations;
+    performance.occupied_frames = frames.allocated;
+    performance.free_frames = frames.free;
+    for (std::size_t i = 0; i < m.references.size(); ++i) {
+        const auto& ref = m.references.at(i);
+        const auto& result = ref.result;
+        require(ref.request == PageReference{i + 1, result.pid, result.address, result.access} &&
+                result.at <= s.kernel.state.now, "reference history");
+        if (ref.tlb != TlbOutcome::Bypass) {
+            ++performance.tlb.lookups;
+            if (ref.tlb == TlbOutcome::Hit) ++performance.tlb.hits;
+            else ++performance.tlb.misses;
+        }
+        if (ref.initial != TranslationStatus::Success) {
+            require(recorded.faults < m.faults.size() && m.faults.at(recorded.faults) ==
+                    PageFault{result.pid, result.address, result.vpn, result.access, ref.initial, result.at},
+                    "fault history");
+        }
+        performance.record(ref);
+        recorded.record(result);
+    }
+    require(performance == stats && recorded == a, "performance counts");
 }
 } // namespace
 

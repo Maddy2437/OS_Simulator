@@ -107,6 +107,7 @@ if(BUILD_TESTING)
         tests/paging_trace_tests.cpp
         tests/snapshot_tests.cpp
         tests/debugger_tests.cpp
+        tests/replay_integration_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)
