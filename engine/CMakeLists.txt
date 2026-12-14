@@ -32,6 +32,7 @@ add_library(kernelx_engine STATIC
     src/memory/MemoryStatistics.cpp
     src/memory/MemoryManager.cpp
     src/memory/Tlb.cpp
+    src/memory/PageReplacement.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)
@@ -80,6 +81,7 @@ if(BUILD_TESTING)
         tests/memory_translation_tests.cpp
         tests/memory_integration_tests.cpp
         tests/tlb_tests.cpp
+        tests/replacement_policy_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)

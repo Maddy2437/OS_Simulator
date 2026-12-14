@@ -3,7 +3,23 @@
 #include <stdexcept>
 
 namespace kernelx {
+std::string_view to_string(ReplacementAlgorithm algorithm) {
+    using enum ReplacementAlgorithm;
+    switch (algorithm) {
+    case Manual: return "Manual";
+    case FreeOnly: return "FreeOnly";
+    case Fifo: return "FIFO";
+    case Lru: return "LRU";
+    case Optimal: return "Optimal";
+    }
+    throw std::invalid_argument("invalid page replacement algorithm");
+}
+
 void MemoryConfig::validate() const {
+    (void)to_string(replacement);
+    if (scope != ReplacementScope::Global && scope != ReplacementScope::Local) {
+        throw std::invalid_argument("invalid replacement scope");
+    }
     if (!virtual_bits || virtual_bits > 64 || !physical_bits || physical_bits > 64) {
         throw std::invalid_argument("address widths must be in [1,64]");
     }

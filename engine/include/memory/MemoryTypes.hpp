@@ -1,6 +1,7 @@
 #pragma once
 #include "core/SimulationClock.hpp"
 #include "process/ProcessId.hpp"
+#include <cstddef>
 #include <optional>
 #include <string_view>
 
@@ -10,12 +11,20 @@ enum class PhysicalAddress : std::uint64_t {};
 enum class VirtualPage : std::uint64_t {};
 enum class FrameId : std::uint64_t {};
 
+enum class ReplacementAlgorithm { Manual, FreeOnly, Fifo, Lru, Optimal };
+enum class ReplacementScope { Global, Local };
+[[nodiscard]] std::string_view to_string(ReplacementAlgorithm algorithm);
+
 struct MemoryConfig {
     unsigned virtual_bits = 16;
     unsigned physical_bits = 16;
     std::uint64_t page_size = 256;
     std::uint64_t physical_bytes = 16 * 1024;
     std::uint64_t max_virtual_bytes = 64 * 1024;
+    std::size_t tlb_capacity = 0;
+    ReplacementAlgorithm replacement = ReplacementAlgorithm::Manual;
+    ReplacementScope scope = ReplacementScope::Global;
+    [[nodiscard]] bool demand() const noexcept { return replacement != ReplacementAlgorithm::Manual; }
     void validate() const;
     [[nodiscard]] std::uint64_t frame_count() const;
     [[nodiscard]] std::uint64_t limit_for(std::uint64_t requested) const;
