@@ -17,7 +17,6 @@ ProcessId ProcessManager::fork(ProcessId parent) {
 void ProcessManager::exec(ProcessId pid, ProcessConfig replacement) {
     auto& caller = active(pid);
     cpu_.replace_program(engine_, caller, std::move(replacement));
-    emit(pid, ProcessKind::ProgramReplaced);
 }
 
 void ProcessManager::wait(ProcessId parent, ProcessId child) {

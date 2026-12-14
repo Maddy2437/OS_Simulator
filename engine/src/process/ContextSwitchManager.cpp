@@ -33,8 +33,9 @@ void ContextSwitchManager::finish_switch(SimulationEngine& engine, ProcessId pid
 }
 
 void ContextSwitchManager::cancel_switch(SimulationEngine& engine) {
-    if (!target_ || !engine.cancel(pending_)) throw std::logic_error("missing pending switch");
+    if (!target_) throw std::logic_error("no target to cancel");
     engine.schedule(engine.now(), ProcessEvent{*target_, ProcessKind::ContextSwitchCancelled});
+    if (!engine.cancel(pending_)) throw std::logic_error("missing pending switch");
     target_.reset();
     pending_ = 0;
 }
@@ -58,6 +59,7 @@ void ContextSwitchManager::replace_program(SimulationEngine& engine, ProcessCont
     program.validate();
     const auto first_slice = program.io ? program.io->after_cpu : program.burst;
     (void)checked_deadline(engine.now(), first_slice);
+    engine.schedule(engine.now(), ProcessEvent{pcb.pid, ProcessKind::ProgramReplaced});
     stop(engine, pcb, false);
     pcb.program = std::move(program);
     pcb.pc = 0;

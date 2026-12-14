@@ -52,6 +52,7 @@ if(BUILD_TESTING)
         tests/cancellation_tests.cpp
         tests/process_data_tests.cpp
         tests/process_operations_tests.cpp
+        tests/process_manager_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)

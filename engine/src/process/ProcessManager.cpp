@@ -123,8 +123,10 @@ void ProcessManager::dispatch(ProcessId pid) {
 
 void ProcessManager::preempt(ProcessId pid) {
     auto& pcb = active(pid);
-    cpu_.stop(engine_, pcb, false);
+    // Publish the replacement work before cancelling the last pending CPU event.
+    // This keeps an externally paused kernel paused throughout the command.
     make_ready(pcb, Cause::Preempt);
+    cpu_.stop(engine_, pcb, false);
     try_dispatch();
 }
 
@@ -147,8 +149,8 @@ void ProcessManager::block(ProcessId pid, Tick duration) {
 void ProcessManager::begin_io(ProcessControlBlock& pcb, Tick duration, bool at_endpoint) {
     if (duration <= 0) throw std::invalid_argument("I/O duration must be positive");
     const auto due = checked_deadline(engine_.now(), duration);
-    cpu_.stop(engine_, pcb, at_endpoint);
     engine_.schedule(engine_.now(), IoRequest{number(pcb.pid)});
+    cpu_.stop(engine_, pcb, at_endpoint);
     table_.transition(pcb, Cause::RequestIo, engine_.now());
     emit(pcb.pid, ProcessKind::ProcessBlocked);
     pcb.io_due = due;
@@ -173,8 +175,9 @@ void ProcessManager::terminate(ProcessId pid) {
 
 void ProcessManager::finish(ProcessControlBlock& pcb, Cause cause, bool at_endpoint) {
     if (pcb.state == ProcessState::Terminated) throw std::logic_error("already terminated");
-    if (cpu_.running() == pcb.pid) cpu_.stop(engine_, pcb, at_endpoint);
     if (cpu_.target() == pcb.pid) cpu_.cancel_switch(engine_);
+    emit(pcb.pid, ProcessKind::ProcessTerminated);
+    if (cpu_.running() == pcb.pid) cpu_.stop(engine_, pcb, at_endpoint);
     if (pcb.state == ProcessState::Ready && !ready_.remove(pcb.pid)) {
         throw std::logic_error("lost ready process");
     }
@@ -185,7 +188,6 @@ void ProcessManager::finish(ProcessControlBlock& pcb, Cause cause, bool at_endpo
     pcb.io_due.reset();
     pcb.waiting_for.reset();
     table_.transition(pcb, cause, engine_.now());
-    emit(pcb.pid, ProcessKind::ProcessTerminated);
     notify_parent(pcb);
     try_dispatch();
 }
