@@ -23,6 +23,7 @@ std::string_view to_string(MemoryKind kind) {
     case PageLoaded: return "PageLoaded";
     case PageEvicted: return "PageEvicted";
     case PageReplacement: return "PageReplacement";
+    case AccessRequested: return "AccessRequested";
     case DirtyPageWriteBack: return "DirtyPageWriteBack";
     }
     return "Unknown";

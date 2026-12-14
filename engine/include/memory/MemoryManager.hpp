@@ -25,7 +25,12 @@ struct SpaceChange {
     std::uint64_t bytes;
     bool operator==(const SpaceChange&) const = default;
 };
-using MemoryDetail = std::variant<PageChange, TranslationResult, SpaceChange, TlbEntry,
+struct AccessRequest {
+    VirtualAddress address;
+    AccessType type;
+    bool operator==(const AccessRequest&) const = default;
+};
+using MemoryDetail = std::variant<AccessRequest, PageChange, TranslationResult, SpaceChange, TlbEntry,
                                   PageReference, ReplacementInfo>;
 
 struct MemorySnapshot {
@@ -57,6 +62,8 @@ public:
     [[nodiscard]] TranslationResult write(ProcessId pid, VirtualAddress address);
     [[nodiscard]] TranslationResult execute(ProcessId pid, VirtualAddress address);
 
+    // A command on the existing kernel heap. Unlike MemoryAccess, this performs the operation.
+    void schedule_access(Tick at, ProcessId pid, VirtualAddress address, AccessType type);
     void flush_tlb();
     void invalidate_tlb(ProcessId pid);
     void invalidate_tlb(ProcessId pid, VirtualPage vpn);

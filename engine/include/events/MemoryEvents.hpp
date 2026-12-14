@@ -8,7 +8,7 @@ enum class MemoryKind : std::uint8_t {
     AddressSpaceCreated, AddressSpaceDestroyed, PageAllocated, PageFreed, PageMapped,
     PageUnmapped, PermissionsChanged, MemoryAccess, PageFault, PermissionViolation,
     TlbHit, TlbMiss, TlbEntryInserted, TlbEntryEvicted, TlbInvalidated,
-    PageReference, PageLoaded, PageEvicted, PageReplacement, DirtyPageWriteBack
+    PageReference, PageLoaded, PageEvicted, PageReplacement, DirtyPageWriteBack, AccessRequested
 };
 [[nodiscard]] std::string_view to_string(MemoryKind kind);
 

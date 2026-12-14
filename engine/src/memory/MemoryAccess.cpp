@@ -3,6 +3,22 @@
 #include <stdexcept>
 
 namespace kernelx {
+void MemoryManager::schedule_access(Tick at, ProcessId pid, VirtualAddress address, AccessType type) {
+    check();
+    if (number(pid) <= 0 || at < engine_.now() ||
+        (type != AccessType::Read && type != AccessType::Write && type != AccessType::Execute)) {
+        throw std::invalid_argument("invalid scheduled memory access");
+    }
+    const auto index = static_cast<std::uint32_t>(details_.size());
+    details_.emplace_back(AccessRequest{address, type});
+    try {
+        engine_.schedule(at, MemoryEvent{pid, index, MemoryKind::AccessRequested});
+    } catch (...) {
+        details_.pop_back();
+        throw;
+    }
+}
+
 void MemoryManager::flush_tlb() {
     check();
     for (const auto& old : tlb_.flush()) publish(old.page.pid, MemoryKind::TlbInvalidated, old);

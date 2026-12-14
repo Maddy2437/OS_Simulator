@@ -20,6 +20,19 @@ struct Victim {
     bool operator==(const Victim&) const = default;
 };
 
+struct ResidencyAge {
+    std::uint64_t loaded, touched;
+    bool operator==(const ResidencyAge&) const = default;
+};
+
+struct ReplacementState {
+    std::map<FrameOwner, ResidencyAge> ages;
+    std::uint64_t order = 0;
+    std::optional<ReferenceTrace> future;
+    std::size_t cursor = 0;
+    bool operator==(const ReplacementState&) const = default;
+};
+
 // Only policy metadata is stored here. The allocator supplies the live candidates.
 class PageReplacementPolicy {
 public:
@@ -35,7 +48,9 @@ public:
     virtual void finish() const {}
 
 protected:
-    struct Age { std::uint64_t loaded, touched; };
+    friend class PageReplacementManager;
+    using Age = ResidencyAge;
+    virtual void save_trace(ReplacementState&) const {}
     [[nodiscard]] virtual std::uint64_t score(FrameOwner page, Age age) const = 0;
 
 private:
@@ -53,9 +68,12 @@ public:
     void prepare(const ReferenceTrace& trace, std::uint64_t page_size);
     void advance(const PageReference& reference);
     void finish() const;
+    [[nodiscard]] ReplacementState state() const;
     [[nodiscard]] std::optional<Victim> victim(const FrameAllocator& frames, ProcessId requester,
                                               ReplacementScope scope) const;
 private:
+    friend class StateCodec;
+    void restore(const ReplacementState& state, std::uint64_t page_size);
     std::unique_ptr<PageReplacementPolicy> policy_;
 };
 } // namespace kernelx

@@ -7,6 +7,14 @@ ProcessManager::ProcessManager(Tick switch_cost, ReadySelector selector, MemoryC
     : cpu_(switch_cost), selector_(std::move(selector)), memory_(engine_, config) {
     auto& handlers = engine_.dispatcher();
     handlers.register_handler<MemoryEvent>([this](const auto& e) {
+        if (e.kind == MemoryKind::AccessRequested) {
+            // Access can append details, so copy the request before dispatch.
+            const auto request = std::get<AccessRequest>(memory_.detail(e));
+            if (memory_.has_space(e.subject)) observe(e.subject);
+            else charge_cpu();
+            (void)memory_.access(e.subject, request.address, request.type);
+            return;
+        }
         // A PID missing at access time may have been created before notice delivery.
         const auto* access = std::get_if<TranslationResult>(&memory_.detail(e));
         if (access && access->status == TranslationStatus::InvalidSpace) charge_cpu();

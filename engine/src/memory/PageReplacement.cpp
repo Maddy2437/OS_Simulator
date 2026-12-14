@@ -28,6 +28,11 @@ public:
         prepared_ = true;
     }
 
+    void save_trace(ReplacementState& state) const override {
+        if (prepared_) state.future = trace_;
+        state.cursor = cursor_;
+    }
+
     void advance(const PageReference& r) override {
         if (!prepared_ || cursor_ == trace_.size() || trace_[cursor_] != r) {
             throw std::invalid_argument("Optimal requires the exact next predefined reference");
@@ -116,6 +121,27 @@ PageReplacementManager::PageReplacementManager(ReplacementAlgorithm algorithm) {
     case Lru: policy_ = std::make_unique<LruReplacement>(); break;
     case Optimal: policy_ = std::make_unique<OptimalReplacement>(); break;
     }
+}
+
+ReplacementState PageReplacementManager::state() const {
+    ReplacementState result;
+    if (policy_) {
+        result.ages = policy_->ages_;
+        result.order = policy_->order_;
+        policy_->save_trace(result);
+    }
+    return result;
+}
+
+void PageReplacementManager::restore(const ReplacementState& saved, std::uint64_t page_size) {
+    if (!policy_) return;
+    policy_->reset();
+    if (saved.future) {
+        policy_->prepare(*saved.future, page_size);
+        for (std::size_t i = 0; i < saved.cursor; ++i) policy_->advance(saved.future->at(i));
+    }
+    policy_->ages_ = saved.ages;
+    policy_->order_ = saved.order;
 }
 
 void PageReplacementManager::loaded(FrameOwner page) { if (policy_) policy_->loaded(page); }
