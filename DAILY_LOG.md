@@ -495,3 +495,89 @@ paging comparisons, 1,200 scheduler comparisons, demo output and benchmark
 counts passed. The final handoff changes only this log and [status](PROJECT_STATUS.md).
 Use `git log -1 --format=%H -- DAILY_LOG.md` on the Day 6 checkout for
 the handoff commit. Day 7 awaits its own brief.
+
+## Day 7 · 14 December 2026 · Time-travel debugger
+
+### Baseline
+
+Verified a clean main checkout and the remote Day 6 commit
+`a664120fe689529d05ccf76d1fde58008e63b217`. Reviewed the implementation,
+event ordering, simulator and architecture guides, tests and CMake.
+Day 6 documents TLB and page replacement together in
+[PAGING_PERFORMANCE.md](PAGING_PERFORMANCE.md). Baseline Debug, Release
+and ASan/UBSan passed all 172 tests. Native demos, benchmark counts,
+tests-off Release, both independent CLI checkers, production frontend and
+four viewport checks passed.
+
+### Implementation and findings
+
+- Memory commands previously mutated state before their notices reached
+  the logger. Replaying a notice alone could never reissue a translation.
+  Added AccessRequested on the original event heap to execute a scheduled
+  access through the normal memory pipeline. Existing immediate APIs remain.
+- Added schema-1 [snapshots](SNAPSHOT_DESIGN.md), a checkpoint manager,
+  validation and restoration into a fresh owner. This rebinds callbacks
+  and TLB references and rebuilds the allocator cursor and Optimal index.
+  The codec rejects custom selectors and partial or failed dispatches.
+- Added [controller operations](TIME_TRAVEL_DEBUGGER.md), live and archived
+  history, position and tick navigation, typed branch edits and structured
+  diffs. State comparison uses the scheduler's existing Gantt builder.
+  The [replay contract](REPLAY_MODEL.md) distinguishes insertion sequence
+  from execution order and never steps the clock backward within a run.
+- Measured full and incremental capture, restore, replay and comparison for
+  1,000, 10,000 and 100,000 dispatches at three checkpoint intervals.
+  Grouping completed history blocks reduced estimated retained snapshot
+  payload from 94,631,729 to 29,455,313 bytes at 100,000 events and interval
+  50. The final sample took 6.42 ms to restore, 0.136 ms to replay the
+  49-event suffix and 14.91 ms to replay the entire 100,000-event prefix.
+  See [benchmark methods and results](BENCHMARKS.md).
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Native | CMake 3.31.6 and GCC 14.2, Debug and Release, 200/200 tests in 44 suites. Final builds had no compiler warnings. |
+| Suite filters | 40 kernel, 37 process, 34 scheduling, 32 memory, 29 paging and 28 debugger tests passed independently in both modes. |
+| Replay | All 18 scheduler and page policy combinations matched on repeated replay. Native execution matched debugger state after each event of workload F under all six schedulers. |
+| Invariants | Every boundary in the scheduling and paging cases resumed correctly. Checked destroyed original owners, PTE rebinding, malformed images, same-tick steps, branch isolation and failure rollback. |
+| Long memory history | 210 accesses, 207 evictions and 104 write-backs matched ordinary process-manager execution after nonsequential seeks. |
+| Regression | Native demos matched their baseline outputs. Each build matched all 1,200 scheduling comparisons and 300 paging runs covering 19,200 rows. Scheduling benchmark counts matched. |
+| Sanitizers | 200/200 passed under ASan and UBSan with `ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1`. Leak detection remains unverified. |
+| Tests off | Release library and demos built without GoogleTest. Paging and debugger demo output matched. |
+| Browser | Production build and Playwright checks passed at 1440, 1024, 390 and 320 pixels. No frontend changes. |
+| Documentation | Compiled and executed the C++ guide example with assertions. Checked relative Markdown links. |
+
+The five experiments restored position 42 with five pending events and
+two resident pages. Stepping to position 43 produced 16 pending events
+and one dirty write-back. Undo recovered the exact earlier state. From
+position 22 the next 95 dispatches reproduced the original state, history
+and Gantt chart at tick 17. The tick 1 to 4 diff showed two changed frames,
+three changed pages, three changed TLB entries and two additional faults.
+The extra job branch ended at tick 23 after 134 events. Returning to the
+parent preserved its 117 events.
+
+### Publication and handoff
+
+Reviewed the changed paths, diff, whitespace, build warnings and credential
+patterns. Updated the existing main using expected parent checks without
+force. Verified the tested source tree and Day 6 ancestry.
+
+| Main commit | Change |
+| --- | --- |
+| `3b69c36` | Scheduled memory commands and replacement state |
+| `a3c942d` | Snapshot schema, validation, restoration and boundary tests |
+| `150f2b0` | Debugger navigation, event replay, timeline, branches, state comparison and demo |
+| `2c06936` | Debugger integration tests and checkpoint benchmarks |
+| `6840786` | Immutable history directories and space for replay appends |
+| `c8364fc` | CPU deadline and performance validation, native comparisons and long traces |
+| `37c1af1` | Debugger, replay, design, test and benchmark guides |
+
+Fetched `37c1af1208aef1a8dbae86adacb00890282b1564` and built a fresh Release
+export with cached GoogleTest sources. All 200 tests, the native demos
+and both CLI checkers reproduced. All nine debugger benchmark runs
+passed their internal state checks and matched the checkpoint counts
+and payload sizes. Only this log and [status](PROJECT_STATUS.md) changed
+in the final handoff commit. On the Day 7 checkout its SHA is available
+with `git log -1 --format=%H -- DAILY_LOG.md`.
+
+Day 8 will address visualization. Browser integration remains unimplemented.
