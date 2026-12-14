@@ -71,6 +71,7 @@ public:
     [[nodiscard]] const VirtualAddressSpace& space(ProcessId pid) const { return spaces_.at(pid); }
     [[nodiscard]] const auto& faults() const noexcept { return faults_; }
     [[nodiscard]] const auto& statistics() const noexcept { return stats_; }
+    [[nodiscard]] const auto& details() const noexcept { return details_; }
     [[nodiscard]] const MemoryDetail& detail(const MemoryEvent& event) const { return details_.at(event.detail); }
     [[nodiscard]] MemorySnapshot snapshot() const;
 

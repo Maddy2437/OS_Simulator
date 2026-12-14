@@ -36,6 +36,7 @@ add_library(kernelx_engine STATIC
     src/memory/MemoryPerformance.cpp
     src/memory/MemoryAccess.cpp
     src/memory/PageFaultHandler.cpp
+    src/memory/PagingExperiment.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
 target_include_directories(kernelx_engine PUBLIC include)
@@ -56,6 +57,10 @@ kernelx_warnings(kernelx_schedule)
 add_executable(kernelx_memory_demo src/memory_demo.cpp)
 target_link_libraries(kernelx_memory_demo PRIVATE kernelx_engine)
 kernelx_warnings(kernelx_memory_demo)
+
+add_executable(kernelx_paging src/paging.cpp)
+target_link_libraries(kernelx_paging PRIVATE kernelx_engine)
+kernelx_warnings(kernelx_paging)
 
 if(BUILD_TESTING)
     find_package(GTest 1.12 CONFIG QUIET)
