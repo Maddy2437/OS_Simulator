@@ -6,6 +6,12 @@ struct PrintPayload {
     void operator()(kernelx::ProcessArrival arrival) const {
         std::cout << "ProcessArrival(P" << arrival.pid << ')';
     }
+    void operator()(kernelx::IoRequest request) const {
+        std::cout << "IoRequest(P" << request.pid << ')';
+    }
+    void operator()(kernelx::IoCompleted completion) const {
+        std::cout << "IoCompleted(P" << completion.pid << ')';
+    }
     void operator()(kernelx::TimerInterrupt) const { std::cout << "TimerInterrupt"; }
 };
 }

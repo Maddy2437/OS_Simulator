@@ -6,13 +6,21 @@ namespace kernelx {
 using Sequence = std::uint64_t;
 
 struct ProcessArrival {
-    int pid;
+    int pid{};
     bool operator==(const ProcessArrival&) const = default;
 };
 struct TimerInterrupt {
     bool operator==(const TimerInterrupt&) const = default;
 };
-using Payload = std::variant<ProcessArrival, TimerInterrupt>;
+struct IoRequest {
+    int pid{};
+    bool operator==(const IoRequest&) const = default;
+};
+struct IoCompleted {
+    int pid{};
+    bool operator==(const IoCompleted&) const = default;
+};
+using Payload = std::variant<ProcessArrival, TimerInterrupt, IoRequest, IoCompleted>;
 
 class SimulationEvent {
 public:
