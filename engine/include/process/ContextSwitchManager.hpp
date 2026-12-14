@@ -28,6 +28,7 @@ private:
     void finish_switch(SimulationEngine& engine, ProcessId pid);
     void cancel_switch(SimulationEngine& engine);
     void start(SimulationEngine& engine, const ProcessControlBlock& pcb);
+    void replace_program(SimulationEngine& engine, ProcessControlBlock& pcb, ProcessConfig program);
     void account(ProcessControlBlock& pcb, Tick now);
     void stop(SimulationEngine& engine, const ProcessControlBlock& pcb, bool at_endpoint);
     Tick overhead_;

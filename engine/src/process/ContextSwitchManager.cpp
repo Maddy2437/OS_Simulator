@@ -1,6 +1,7 @@
 #include "process/ContextSwitchManager.hpp"
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace kernelx {
 Tick checked_deadline(Tick now, Tick delay) {
@@ -50,6 +51,21 @@ void ContextSwitchManager::start(SimulationEngine& engine, const ProcessControlB
     pc_start_ = pcb.pc;
     running_ = pcb.pid;
     target_.reset();
+}
+
+void ContextSwitchManager::replace_program(SimulationEngine& engine, ProcessControlBlock& pcb,
+                                           ProcessConfig program) {
+    program.validate();
+    const auto first_slice = program.io ? program.io->after_cpu : program.burst;
+    (void)checked_deadline(engine.now(), first_slice);
+    stop(engine, pcb, false);
+    pcb.program = std::move(program);
+    pcb.pc = 0;
+    pcb.planned_io_issued = false;
+    pcb.remaining = pcb.program.burst;
+    // The owner stays on the same CPU. No Ready interval or switch charge.
+    target_ = pcb.pid;
+    start(engine, pcb);
 }
 
 void ContextSwitchManager::account(ProcessControlBlock& pcb, Tick now) {

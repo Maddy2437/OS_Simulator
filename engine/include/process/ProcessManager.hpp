@@ -15,6 +15,11 @@ public:
     void preempt(ProcessId pid);
     void block(ProcessId pid, Tick duration);
 
+    ProcessId fork(ProcessId parent);
+    void exec(ProcessId pid, ProcessConfig replacement);
+    void wait(ProcessId parent, ProcessId child);
+    void exit(ProcessId pid);
+
     // Control operations are synchronous between events. The kernel drives all elapsed time.
     void pause_at(Tick timestamp);
     std::optional<SimulationEvent> step() { return engine_.step(); }
@@ -42,6 +47,7 @@ private:
     void end_slice(ProcessId pid);
     void begin_io(ProcessControlBlock& pcb, Tick duration, bool at_endpoint);
     void finish_io(ProcessId pid);
+    void notify_parent(const ProcessControlBlock& child);
     void finish(ProcessControlBlock& pcb, Cause cause, bool at_endpoint);
 
     ProcessTable table_;

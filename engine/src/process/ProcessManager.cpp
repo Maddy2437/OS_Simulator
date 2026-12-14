@@ -186,6 +186,7 @@ void ProcessManager::finish(ProcessControlBlock& pcb, Cause cause, bool at_endpo
     pcb.waiting_for.reset();
     table_.transition(pcb, cause, engine_.now());
     emit(pcb.pid, ProcessKind::ProcessTerminated);
+    notify_parent(pcb);
     try_dispatch();
 }
 } // namespace kernelx

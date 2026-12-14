@@ -17,6 +17,7 @@ add_library(kernelx_engine STATIC
     src/process/ContextSwitchManager.cpp
     src/process/ProcessTable.cpp
     src/process/ProcessManager.cpp
+    src/process/ProcessOperations.cpp
     src/process/ReadyQueue.cpp
 )
 target_compile_features(kernelx_engine PUBLIC cxx_std_20)
@@ -50,6 +51,7 @@ if(BUILD_TESTING)
         tests/kernel_tests.cpp
         tests/cancellation_tests.cpp
         tests/process_data_tests.cpp
+        tests/process_operations_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)
