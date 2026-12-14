@@ -37,6 +37,10 @@ add_executable(kernelx_process_demo src/process_demo.cpp)
 target_link_libraries(kernelx_process_demo PRIVATE kernelx_engine)
 kernelx_warnings(kernelx_process_demo)
 
+add_executable(kernelx_schedule src/schedule.cpp)
+target_link_libraries(kernelx_schedule PRIVATE kernelx_engine)
+kernelx_warnings(kernelx_schedule)
+
 if(BUILD_TESTING)
     find_package(GTest 1.12 CONFIG QUIET)
     if(NOT GTest_FOUND)
