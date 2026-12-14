@@ -44,8 +44,10 @@ std::unique_ptr<ProcessManager> StateCodec::restore(const SimulationSnapshot& sa
     engine.pause_requested_ = k.pause_requested;
     engine.queue_.last_ = k.last_issued;
     engine.queue_.events_ = k.heap;
-    engine.log_.events_ = k.events.values();
-    engine.log_.outcomes_ = k.outcomes.values();
+    // Leave space for the next replay suffix instead of reallocating a long log on its first append.
+    constexpr std::size_t headroom = 128;
+    engine.log_.events_ = k.events.values(headroom);
+    engine.log_.outcomes_ = k.outcomes.values(headroom);
 
     for (const auto& [pid, p] : saved.processes) {
         auto& row = os.table_.insert(p.program, p.arrival, p.parent);
@@ -70,7 +72,7 @@ std::unique_ptr<ProcessManager> StateCodec::restore(const SimulationSnapshot& sa
     for (auto pid : saved.ready) os.ready_.enqueue(pid);
     os.decision_pending_ = c.decision_pending;
     os.expired_ = c.expired;
-    if (os.scheduler_) os.scheduler_->decisions_ = c.decisions.values();
+    if (os.scheduler_) os.scheduler_->decisions_ = c.decisions.values(headroom);
     auto& cpu = os.cpu_;
     cpu.previous_ = c.previous;
     cpu.target_ = c.target;
@@ -80,7 +82,7 @@ std::unique_ptr<ProcessManager> StateCodec::restore(const SimulationSnapshot& sa
     cpu.started_at_ = c.started_at;
     cpu.pc_start_ = c.pc_start;
     cpu.pending_ = c.pending;
-    cpu.slices_ = c.slices.values();
+    cpu.slices_ = c.slices.values(headroom);
     restore_memory(os.memory_, saved.memory);
     return result;
 }
