@@ -423,3 +423,75 @@ counts reproduced. The final handoff changes only this log and
 with `git log -1 --format=%H -- DAILY_LOG.md`.
 
 Day 6 covers the TLB and page replacement. Neither was started.
+
+## Day 6 · 14 December 2026 · TLB and page replacement
+
+### Baseline
+
+Fetched and verified the existing main at `76a93284e9e184ed8e9e9eece36b8f50e62c2bbb`.
+Read the project log, status, architecture, memory and event guides and
+inspected the Day 5 code, CMake targets and tests. The original 143 cases
+passed in Debug, Release and ASan/UBSan with leak checking disabled.
+Tests-off Release, native demos, scheduler comparison and benchmark counts,
+1,200 scheduler oracle runs per mode, the production frontend and four
+Chromium viewport checks passed. No earlier subsystem required a rewrite.
+
+### Implementation
+
+- Integrated a PID/VPN-tagged translation cache with the existing translator.
+  A hit uses cached permissions and PFN and sets flags on the live PTE.
+  Remapping, protection changes, teardown and exec invalidate stale lines.
+- Added FIFO, LRU and offline Optimal behind one policy interface. The live
+  frame allocator supplies eligible owners. Manual mode preserves previous
+  behavior. Demand mode checks reservation and rights before servicing
+  a fault, records dirty evictions, reuses the exact PFN and retries once.
+- Kept the existing simulation clock and event queue. Added immutable
+  reference records, typed notice details, performance snapshots and a
+  [trace CLI](engine/src/paging.cpp) for comparisons. The [guide](PAGING_PERFORMANCE.md)
+  includes actual FIFO frame transitions. No frontend code changed.
+
+### Measured results
+
+| Check | Result |
+| --- | --- |
+| Debug and Release | GCC 14.2, CMake 3.31.6, 172/172 tests in 39 suites in each mode. No compiler warnings in the final builds. |
+| Suite filters | 40 kernel, 37 process, 34 scheduling, 32 Day 5 memory and 29 paging tests passed. |
+| Sanitizers | 172/172 passed under ASan/UBSan with `ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1`. LeakSanitizer remains unavailable under the execution environment's tracing restriction. |
+| Pressure and isolation | 2,000 seeded operations checked TLB entries, permissions, access bits and frame ownership. Same-tick dirty replacement left all six CPU schedules unchanged. |
+| Optimal | Exhaustive branching confirmed the minimum fault count for every one of 729 six-step traces over three pages and two frames. |
+| Independent checks | 100 seeded files × 3 policies × 64 references matched the Python paging model. The scheduler checker matched 1,200 runs per build. |
+| Demos and benchmarks | Debug and Release paging output agreed. Existing CLI and demo results and scheduler benchmark counts matched the baseline. Tests-off Release passed the paging oracle too. |
+| Browser | TypeScript and Vite production build and Playwright checks passed at 1440, 1024, 390 and 320 pixels. |
+| Documentation | Ran the guide's C++ example with assertions on PA 42, PA 43, a TLB hit and the dirty bit. Checked local Markdown links. |
+
+The A–C scenarios translated P1 byte 554 to PA 42 twice, with a miss then
+a hit. P2 resolved the same byte to 298. After eviction P1 missed and
+reloaded into PFN 1 at PA 298. On two frames, D–F returned 5 FIFO faults,
+4 LRU faults and 4 Optimal faults. G–H produced one dirty eviction and
+one write-back. In I the three/four-frame fault pairs were 9/10 for
+FIFO, 10/8 for LRU and 7/6 for Optimal. J retained one peer translation
+and one occupied frame after terminating P1.
+
+### Publication and handoff
+
+Reviewed the diff, changed paths, whitespace and credential patterns.
+Published through non-forced updates to the existing main with parent
+checks. The commits below preserve the verified Day 5 ancestry.
+
+| Main commit | Change |
+| --- | --- |
+| `f3ff5fb` | Process-tagged LRU translation cache and invalidation |
+| `2445ed9` | FIFO, LRU and trace-validated Optimal selection |
+| `13437a2` | Demand paging, dirty eviction, TLB integration and performance history |
+| `f0818ea` | Experiment runner, trace file and native CLI |
+| `e6cd4b8` | Paging tests, Belady transitions and exhaustive lower-bound checks |
+| `99a7620` | Independent paging CLI checker |
+| `3ca2bda` | Technical guides, event order and measured comparisons |
+
+Fetched `3ca2bda21b24d56a6633806e14b15aa4db7dabeb`,
+checked the source tree against the tested checkout and built a fresh
+Release export with cached GoogleTest sources. All 172 tests, the 300
+paging comparisons, 1,200 scheduler comparisons, demo output and benchmark
+counts passed. The final handoff changes only this log and [status](PROJECT_STATUS.md).
+Use `git log -1 --format=%H -- DAILY_LOG.md` on the Day 6 checkout for
+the handoff commit. Day 7 awaits its own brief.
