@@ -333,3 +333,93 @@ ticks reproduced across all benchmark rows.
 This handoff updates only the log and [status](PROJECT_STATUS.md). Resolve
 its SHA with `git log -1 --format=%H -- DAILY_LOG.md` on the Day 4 checkout.
 Day 5 memory management has not started.
+
+## Day 5 · 14 December 2026 · Virtual memory and paging
+
+### Day 4 baseline
+
+Verified the existing public repository and clean main checkout at
+`d0ff7dae3f6b2ed57594399ec1556b4d9769bb39`. Reviewed the project status,
+log, architecture, process and scheduling guides, kernel event ordering,
+process transitions, scheduling code, tests and CMake targets. Debug and
+Release passed all 111 tests. The tests-off and sanitizer runs, scheduler
+oracle, CLI input checks, native demos, frontend build and four browser
+viewports passed. Captured baseline demo outputs for comparison.
+
+### Implementation
+
+- The new [memory module](MEMORY_MANAGEMENT.md) validates typed addresses,
+  exact process limits, page geometry and physical bounds. Defaults are
+  16-bit virtual and physical widths, 256-byte pages, 16 KiB of simulated
+  physical memory, 64 frames and up to 256 pages per process.
+- Sparse entries and frame ownership avoid allocating memory for simulated
+  byte capacity. A resident PTE has an optional PFN, independent read,
+  write and execute rights, a dirty bit and a referenced bit. Invalid
+  accesses have a typed reason and no physical address.
+- Process creation and termination carry typed memory lifecycle tags on the
+  existing notifications. Detailed page, access and fault records are
+  referenced from compact notices on the same heap. SimulationEvent still
+  measured 32 bytes on this GCC build. There is no second event queue.
+- Processes receive private empty tables on creation, fork and valid exec.
+  Cleanup releases pages in VPN order. Snapshot and fault inspection are
+  available directly in C++. No scheduler source or frontend source changed.
+- Added [six native scenarios](engine/src/memory_demo.cpp), updated the
+  [architecture](ARCHITECTURE.md), [event model](SIMULATION_MODEL.md),
+  [process semantics](PROCESS_MANAGEMENT.md) and [test guide](TESTING.md).
+
+### Findings and validation
+
+The first configuration build emitted a signedness warning in the width
+comparison. Made the bounded bit-count conversion explicit. A regression
+test then reproduced a history attribution bug. Accessing an unknown PID
+before creating it at the same tick attached the earlier failure to the
+new PCB at delivery time. The handler now consults the original translation
+status. The fault stays in the global kernel log. The regression test and
+the full suite passed after the change.
+
+| Check | Result |
+| --- | --- |
+| Debug and Release CMake builds | 143/143 GoogleTests in 33 suites in each mode. No compiler warnings in the final builds. |
+| Independent suite filters | 40 kernel, 37 process, 34 scheduling and 32 memory tests passed in both modes. |
+| Edge cases | Checked all 4,096 bytes in a reversed mapping, every permission combination, invalid geometry, partial pages, 64-bit bounds and frame exhaustion. |
+| Ownership and replay | Verified 1,000 seeded operations against a reference free set, 12 replay batch sizes and isolation across all six policies. |
+| Regression | Kernel, process and scheduling CLI output matched the baseline. The Python oracle matched 1,200 schedules per build. Scheduling benchmark event, segment and tick counts matched Day 4. |
+| Sanitizers | 143/143 tests passed. The memory demo matched. Used `ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1`. Leak checking remains unverified. |
+| Tests off | Release library and demos built with `BUILD_TESTING=OFF`. Memory output matched both test builds. |
+| Browser | `npm run build` and Playwright checks at widths 1440, 1024, 390 and 320 passed. |
+| Documentation | Compiled and executed the C++ mapping and retry example. Checked local Markdown links. |
+
+At tick 2 the demo translated byte 554 to 1322 in P1 and 42 in P2.
+P1's byte 1834 was unmapped. A write to its protected byte 554 failed.
+Neither failure returned a PA. VPN 70 exhausted the 64-frame pool.
+P1 released 63 frames, P2 retained PA 42 and reused PFN 1. At tick 10
+there were three successes, two faults including one permission violation,
+and 64 free frames.
+
+### Publication and Day 6 handoff
+
+Reviewed changed files, paths, whitespace, credential patterns and native
+build logs. Used authenticated, non-forced GitHub updates with expected
+parent checks on the original main. Verified each commit's tree against
+the tested local content and checked the existing Day 4 ancestry.
+
+| Main commit | Change |
+| --- | --- |
+| `1ec03f1` | Memory geometry, address types and sparse frame allocation |
+| `43e2ebb` | Private page tables and checked address translation |
+| `5b24f65` | Memory commands, fault events, snapshots and process lifecycle |
+| `b9097a7` | Native A–F memory demonstration |
+| `7e13d30` | Translation, permission matrix, exhaustion and fault tests |
+| `0de9045` | Cleanup, replay, scheduler and frame ownership tests |
+| `ba80c6e` | Regression fix for failed lookups before PID creation |
+| `6e19c1a` | Memory guide, event order, architecture and validation procedures |
+
+A fresh source export of fetched GitHub commit
+`6e19c1aaf2dd1a5e4ba0aa246a4d667d85bef7e9` rebuilt in Release with
+cached GoogleTest sources. It passed all 143 tests and 1,200 independent
+scheduler checks. Native demos, comparison output and scheduling benchmark
+counts reproduced. The final handoff changes only this log and
+[project status](PROJECT_STATUS.md). Resolve its hash on the Day 5 checkout
+with `git log -1 --format=%H -- DAILY_LOG.md`.
+
+Day 6 covers the TLB and page replacement. Neither was started.

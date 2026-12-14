@@ -1,55 +1,65 @@
 # KERNELX project status
 
-**Day 4 of 10 · 14 December 2026 · CPU scheduling and comparison**
+**Day 5 of 10 · 14 December 2026 · Virtual memory and paging**
 
 | Item | Verified result |
 | --- | --- |
 | Repository | [Maddy2437/OS_Simulator](https://github.com/Maddy2437/OS_Simulator), public, branch `main` |
-| Latest code, tests and benchmarks | [fc48363debd1108b7d26f7aa61baaedb098da665](https://github.com/Maddy2437/OS_Simulator/commit/fc48363debd1108b7d26f7aa61baaedb098da665) |
-| Verified main before status and log update | [1b00a3e63b4676768ca17fc5171f2ead93a24a60](https://github.com/Maddy2437/OS_Simulator/commit/1b00a3e63b4676768ca17fc5171f2ead93a24a60) |
-| Current main | [Commit history](https://github.com/Maddy2437/OS_Simulator/commits/main/) or `git rev-parse origin/main` after fetching |
-| Native | C++20 Debug, Release and tests-off builds passed. Both earlier demos matched the baseline. |
-| Verification | 111/111 GoogleTests passed in Debug, Release, a clean Release export from GitHub and ASan/UBSan. Leak detection disabled. All 1,200 independent CLI checks passed in both native modes. |
-| Browser | TypeScript and Vite production build passed. Chromium smoke checks passed at 1440, 1024, 390 and 320 pixels. |
-| Benchmark | [Measured scheduling runs](BENCHMARKS.md) at 100 and 1,000 jobs for each policy |
+| Latest code and tests | [ba80c6eeb36c85ac9bf891666235870f2612e8e7](https://github.com/Maddy2437/OS_Simulator/commit/ba80c6eeb36c85ac9bf891666235870f2612e8e7) |
+| Published implementation and technical guides | [6e19c1aaf2dd1a5e4ba0aa246a4d667d85bef7e9](https://github.com/Maddy2437/OS_Simulator/commit/6e19c1aaf2dd1a5e4ba0aa246a4d667d85bef7e9) |
+| Current tip including handoff | [Main history](https://github.com/Maddy2437/OS_Simulator/commits/main/) or `git rev-parse origin/main` after fetching |
+| Native | Debug, Release and tests-off builds passed. The kernel, process and scheduling demos retained their baseline outputs. |
+| Tests | 143 passed, zero failed in Debug, Release, clean Release from GitHub and ASan/UBSan. The 32 memory tests add to 111 existing tests. Leak checking was disabled. |
+| Scheduler | 1,200 independent CLI comparisons passed in each build. All six policies preserved timelines, metrics and decisions with memory events. |
+| Browser | TypeScript and Vite production build and Chromium checks at 1440, 1024, 390 and 320 pixels passed. |
 
 ## Current capabilities
 
-The [scheduling CLI](CPU_SCHEDULING.md) supports custom jobs and scenarios
-A–F. Run FCFS, SJF, SRTF, Round Robin, priority or preemptive priority.
-Configure the quantum and switch cost. Inspect actual execution, idle and
-switch intervals, policy decisions and [metrics](SCHEDULING_METRICS.md).
-Comparison reruns identical jobs with isolated initial state.
+Every process owns a private virtual address space. The [memory module](MEMORY_MANAGEMENT.md)
+supports configurable page geometry, sparse single-level page tables, frame
+ownership and reuse, read/write/execute validation, faults, snapshots and
+statistics. It uses the original clock, event queue and lifecycle transitions.
+The [process manager](PROCESS_MANAGEMENT.md) handles fork, exec, wait, exit
+and termination. The [scheduler](CPU_SCHEDULING.md) retains all six policies
+and their [performance metrics](SCHEDULING_METRICS.md).
 
 ```bash
 cmake -S . -B build-Release -DCMAKE_BUILD_TYPE=Release
 cmake --build build-Release --parallel 4
 ctest --test-dir build-Release --output-on-failure
-./build-Release/engine/kernelx_schedule --scenario A --compare --switch 1
-./build-Release/engine/kernelx_schedule --scenario D --algorithm srtf
+./build-Release/engine/kernelx_memory_demo
+./build-Release/engine/kernelx_tests --gtest_filter='Memory*.*'
 ```
 
-The [process manager](PROCESS_MANAGEMENT.md) retains the original single
-kernel, process table, ready queue and CPU. Existing simulated calls,
-preemption, I/O, cancellation and lifecycle controls remain available.
-See [architecture](ARCHITECTURE.md), [event ordering](SIMULATION_MODEL.md),
-[test coverage](TESTING.md) and the [daily log](DAILY_LOG.md).
+The demo translates VA 554 to PA 1322 for P1 and PA 42 for P2. It checks
+unmapped and protected pages, fills all 64 frames and frees 63 on P1's
+termination. At tick 10 all frames are free. See [architecture](ARCHITECTURE.md),
+[event ordering](SIMULATION_MODEL.md), [tests](TESTING.md) and the
+[daily log](DAILY_LOG.md).
 
-## Constraints and pending work
+## Known limits
 
-- Single CPU, known burst lengths and one planned I/O point per image.
-  Lower priority numbers win. Static priority has no aging and can starve jobs.
-- Ranked policies scan the existing queue. Cancellation is linear in pending
-  events. Batch runs keep full histories and default to one million events per
-  policy. The C++ configuration can change this bound.
-- Browser scheduling visualization, WebAssembly, time travel, CI and
-  deployment are pending. Scheduling currently runs through the C++ API and CLI.
-- Leak checking remains unverified on this host.
+- The simulator tracks mappings and metadata without storing program bytes.
+  Accesses cost zero ticks. A fault returns a reason to the caller, who can
+  explicitly map and retry. There is no automatic paging from disk.
+- Fork creates an empty private table with the same limit. No sharing or
+  copy-on-write. The allocator reports exhaustion without evicting a resident.
+- Detailed history consumes storage proportional to activity until reset.
+  One CPU, static priorities, known bursts and one planned I/O point per
+  image remain the scheduling model.
+- LeakSanitizer was unavailable for verification. WebAssembly, browser
+  integration, time travel, CI and deployment are still pending.
 
-## Day 5 handoff
+## Day 6 handoff
 
-The next milestone is virtual memory. Page tables, frames, address translation
-and page faults remain unimplemented. Wait for the Day 5 brief before changing
-the model. Begin with a clean checkout, fetch the current main branch and
-rerun the [baseline checks](TESTING.md). Preserve the kernel's single time
-source and the scheduler's CPU accounting.
+The next brief covers the TLB and page replacement. Neither is implemented.
+Start from a verified main checkout and rerun the [test guide](TESTING.md).
+
+1. Integrate translation caching with process identity, permission checks
+   and invalidation on mapping, protection and lifecycle changes.
+2. Introduce deterministic victim selection when an allocation cannot obtain
+   a free frame. Maintain correct forward and reverse mappings and access bits.
+3. Trace hits, misses and evictions in the existing kernel. Compare policies
+   on reproducible workloads and verify exact counts, isolation and replay.
+
+Wait for the Day 6 brief to choose policies, capacities and timing conventions.
