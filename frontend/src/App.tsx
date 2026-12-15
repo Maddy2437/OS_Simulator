@@ -316,6 +316,9 @@ export function App() {
   }, [page])
   return (
     <div className={'shell' + (collapsed ? ' compact' : '')}>
+      <button className="skip" onClick={() => main.current?.focus()}>
+        Skip to simulation
+      </button>
       <aside>
         <Navigation page={page.id} />
       </aside>
@@ -342,7 +345,7 @@ export function App() {
             )}
           </div>
         )}
-        <main ref={main} tabIndex={-1}>
+        <main aria-label="Simulation" ref={main} tabIndex={-1}>
           {branch ? (
             <View id={page.id} title={page.title} key={session + '-' + branch} />
           ) : (

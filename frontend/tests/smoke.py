@@ -144,7 +144,15 @@ def check_synchronization(page):
     cursor = page.get_by_test_id("cursor")
     expect(cursor).to_have_text("267")
     scenario = page.get_by_label("Scenario", exact=True)
-    scenario.select_option(label="Time travel")
+    page.keyboard.press("Tab")
+    expect(button(page, "Skip to simulation")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("main")).to_be_focused()
+    button(page, "Quick guide").click()
+    guide = page.get_by_role("dialog", name="Inside the operating system")
+    expect(guide.locator(".preset")).to_have_count(7)
+    guide.get_by_role("button", name="Time travel 2 jobs").press("Enter")
+    expect(guide).not_to_be_visible()
     expect(cursor).to_have_text("0")
     for name in ("Dashboard", "Process Explorer", "CPU Scheduling", "Memory Explorer",
                  "Event Inspector", "Debugger"):

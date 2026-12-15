@@ -935,6 +935,73 @@ dialog {
   color: white;
   border: 1px solid #37414a;
 }
+.skip {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  background: var(--card);
+  color: var(--mint);
+  transform: translateY(-150%);
+}
+.skip:focus {
+  transform: none;
+}
+.guide {
+  width: 790px;
+  max-height: 92dvh;
+  overflow: auto;
+}
+.guide-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 32px;
+  border-top: 1px solid #333a42;
+  margin-top: 16px;
+  padding-top: 20px;
+}
+.guide h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.guide p {
+  line-height: 1.55;
+}
+.guide .processor {
+  margin-bottom: 18px;
+}
+.preset {
+  border: 1px solid #37414a;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  text-align: left;
+  background: var(--card);
+  border-radius: 7px;
+}
+.preset svg {
+  color: var(--mint);
+}
+.preset:hover {
+  background: #1d302d;
+  border-color: var(--mint);
+}
+.preset small {
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .guide-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .preset {
+    font-size: 13px;
+    padding: 10px 7px;
+    gap: 5px;
+  }
+}
 dialog::backdrop {
   background: #000a;
 }

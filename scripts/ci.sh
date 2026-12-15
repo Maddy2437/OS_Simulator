@@ -24,6 +24,7 @@ npm test
 npm run build
 cmp public/engine/kernelx.wasm dist/engine/kernelx.wasm
 cmp public/engine/kernelx.mjs dist/engine/kernelx.mjs
+node ../scenarios/verify.mjs
 node tests/bench.mjs
 python3 tests/smoke.py
 python3 tests/scale.py

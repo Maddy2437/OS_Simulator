@@ -30,6 +30,33 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Build and test native, WASM and browser targets
         run: bash scripts/ci.sh
+      - name: Check project subpath and inspect public site on main
+        run: |
+          python frontend/tests/site.py
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            url="https://maddy2437.github.io/OS_Simulator/"
+            code=$(curl -LsS --max-time 20 -o /dev/null -w '%{http_code}' "$url" || true)
+            if [[ "$code" == 200 ]]; then
+              python frontend/tests/site.py "$url"
+            else
+              echo "::warning::Public site unavailable (HTTP $code). Only the local subpath passed."
+            fi
+          fi
+      - name: Package the validated site
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: finalize KERNELX v0.9.0-rc.1'
+        working-directory: frontend/dist
+        run: |
+          zip -qr "$RUNNER_TEMP/kernelx-web.zip" .
+          cd "$RUNNER_TEMP"
+          sha256sum kernelx-web.zip > kernelx-web.zip.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: finalize KERNELX v0.9.0-rc.1'
+        with:
+          name: static-site
+          path: ${{ runner.temp }}/kernelx-web.zip*
+          if-no-files-found: error
   sanitizers:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -47,3 +74,33 @@ jobs:
             -DCMAKE_EXE_LINKER_FLAGS="-no-pie"
           cmake --build build-sanitize --target kernelx_tests --parallel 2
           ./build-sanitize/engine/kernelx_tests
+  prerelease:
+    needs: [validate, sanitizers]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: finalize KERNELX v0.9.0-rc.1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: static-site
+          path: package
+      - name: Publish the candidate once and verify its target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v0.9.0-rc.1
+        run: |
+          (cd package && sha256sum -c kernelx-web.zip.sha256)
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
+              --title "KERNELX $TAG · Inside the Operating System" \
+              --notes-file docs/RELEASE_NOTES.md package/kernelx-web.zip*
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"
+          gh release view "$TAG" --json url,tagName,isPrerelease,targetCommitish
+          test "$(gh release view "$TAG" --json assets --jq '.assets | length')" -eq 2
