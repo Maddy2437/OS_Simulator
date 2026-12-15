@@ -7,7 +7,7 @@ The simulator models OS decisions in virtual time. It does not execute processes
 
 [Repository](https://github.com/Maddy2437/OS_Simulator) · [Milestone status](PROJECT_STATUS.md) · [Architecture](ARCHITECTURE.md) · [Test guide](TESTING.md)
 
-### What works on Day 7
+### What works on Day 8
 
 - **[Time-travel debugger](TIME_TRAVEL_DEBUGGER.md)** — immutable checkpoints, forward and backward stepping, historical filtering, structured state comparisons and independent workload branches.
 - **[Paging experiments](PAGING_PERFORMANCE.md)** — a process-tagged LRU TLB, demand faults, FIFO, LRU, offline Optimal, dirty write-backs and per-reference comparisons.
@@ -15,10 +15,31 @@ The simulator models OS decisions in virtual time. It does not execute processes
 - **[CPU scheduling](CPU_SCHEDULING.md)** — six native policies, custom jobs, I/O, adjustable quantum and switching cost, event-derived Gantt timelines, decision explanations and [performance metrics](SCHEDULING_METRICS.md).
 - **Process management** — typed PIDs, inspectable PCBs, automatic admission, one CPU, FIFO selection, context-switch cost, preemption, I/O and simulated fork, exec, wait and exit.
 - **Native kernel** — monotonic virtual time, typed callbacks, deterministic scheduling, step, bounded runs, pause, resume, reset and inspectable execution outcomes.
-- **Dashboard** — responsive module previews and setup help. The browser remains disconnected from the native engine.
-- **Verification** — 200 GoogleTest cases, 300 independent paging comparisons, 1,200 independent schedule checks, an optional Playwright smoke test and a [reproducible benchmark](BENCHMARKS.md) through one million events.
+- **[Interactive workspace](docs/USER_GUIDE.md)** — seven scenarios and six React views connected to the C++ engine through a WebAssembly worker.
+- **Verification** — 200 GoogleTest cases, 300 independent paging comparisons, 1,200 independent schedule checks, 21 frontend tests, a Playwright workflow at four viewport sizes and a [reproducible benchmark](BENCHMARKS.md) through one million events.
 
-The goal is to let students follow OS decisions and engineers inspect the C++ behind them. WebAssembly, debugger visualization and deployment are planned. No API key or application server is required.
+The goal is to let students follow OS decisions and engineers inspect the C++ behind them. No API key or application server is required.
+
+### Open the interactive simulator
+
+Use Node.js 24, CMake 3.24+, Make and an active Emscripten 4.0.20 SDK.
+See [setup and troubleshooting](docs/WASM_INTEGRATION.md) for Linux and WSL.
+From the repository root run
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. The dev command compiles the engine before
+starting the browser app. Reset the opening simulation to begin at event zero.
+For the replay exercise, select **Time travel**, run to completion, seek to
+event 42 and step forward to observe a dirty page eviction.
+
+- [User guide](docs/USER_GUIDE.md) and [component map](docs/UI_COMPONENTS.md)
+- [Compatibility matrix and frontend architecture](docs/FRONTEND_ARCHITECTURE.md)
+- [Production build and tests](docs/FRONTEND_TESTING.md) and [known limits](docs/KNOWN_LIMITATIONS.md)
 
 ### Try the native demo
 
@@ -109,8 +130,7 @@ Completed at tick 18
 ```
 
 See [Process management](PROCESS_MANAGEMENT.md) for the worked timeline and
-[the example](engine/src/process_demo.cpp) for configuration. The dashboard
-does not run this native code yet.
+[the example](engine/src/process_demo.cpp) for configuration.
 
 ### Follow the original kernel demo
 
@@ -139,22 +159,10 @@ cmake --build build-Release --target kernelx_benchmark kernelx_schedule_benchmar
 ./build-Release/engine/kernelx_debugger_benchmark
 ```
 
-### Open the dashboard
-
-With Node.js 22.12+ or Node 24 and npm, run from the repository root.
-
-```bash
-cd frontend
-npm ci
-npm run dev
-```
-
-Open the local URL printed by Vite. To check the TypeScript types and produce a static bundle, run `npm run build` inside `frontend/`. Use `npm run preview` to serve the build. The dashboard uses React, TypeScript, Vite, Tailwind CSS, Zustand, Lucide icons, local fonts and SVG. Opening it will not launch the native demo.
-
 ### Engineering notes
 
 - [Simulation model](SIMULATION_MODEL.md) covers time, ordering, complexity and error behavior.
 - [Design decisions](DESIGN_DECISIONS.md) explains the trade-offs.
-- [Browser interface](docs/ENGINE_INTERFACE.md) describes the proposed service boundary.
+- [Browser interface](docs/ENGINE_INTERFACE.md) documents the worker protocol.
 - [Daily log](DAILY_LOG.md) records checks and handoff details.
 - [License](LICENSE) records the current rights notice.

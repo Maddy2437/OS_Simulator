@@ -1,14 +1,18 @@
 # KERNELX architecture
 
-The native simulator and React dashboard have independent entry points. Solid
-arrows describe current dependencies. Dashed arrows mark planned integration.
+The native executables and the [browser interface](docs/FRONTEND_ARCHITECTURE.md)
+share the same engine. Browser execution lives in a dedicated module worker.
 
 ```mermaid
 flowchart TD
-    UI["React dashboard"] --> Store["Zustand UI preferences"]
-    UI -.-> Service["TypeScript engine service"]
-    Service -.-> Bridge["WASM adapter"]
-    Bridge -.-> Engine["SimulationEngine"]
+    UI["React views"] --> Store["Zustand workspace"]
+    Store --> Service["Typed simulation service"]
+    Service --> Worker["Web Worker"]
+    Worker --> Bridge["Embind session"]
+    Bridge --> Debugger
+    Bridge --> Analysis
+    Bridge --> Run
+    Engine["SimulationEngine"]
     Native["Native kernel clients"] --> Engine
     Demo["Process demo and tests"] --> Manager["ProcessManager"]
     Manager --> Table["ProcessTable"]
@@ -58,9 +62,8 @@ or request a pause. It cannot reset or run the engine recursively.
 To add an event, extend the variant with a default-constructible payload type,
 add validation for any new invariants, update exhaustive visitors such as the
 demo formatter and register its handler. The dispatcher derives its slots from
-the variant. A future binding should use stable symbolic tags rather than internal
-variant indices. See the [simulation model](SIMULATION_MODEL.md) and
-[proposed wire contract](docs/ENGINE_INTERFACE.md).
+the variant. The browser binding uses symbolic payload tags. See the [simulation model](SIMULATION_MODEL.md) and
+[browser contract](docs/ENGINE_INTERFACE.md).
 
 ## Process subsystem
 
@@ -99,8 +102,8 @@ and PCB fields. It has no clock, queue, mutable PCB access or event loop.
 | simulate and compare | Create fresh simulations from the same immutable jobs, run within an event budget and return owned results. |
 
 The [policy guide](CPU_SCHEDULING.md) and [measurement conventions](SCHEDULING_METRICS.md)
-cover the public API. The native CLI prints results directly. The dashboard
-will consume engine outputs in a later milestone.
+cover the public API. The native CLI prints results directly. The browser uses these same
+metrics, decisions and Gantt segments through the WebAssembly adapter.
 
 ## Virtual memory
 
@@ -191,5 +194,5 @@ specifies how a branch preserves previous dispatches and replays edits.
 
 - `engine/include/{core,events,process,scheduler,memory,debugger}/` defines public interfaces. Implementations mirror them under `engine/src/`.
 - `engine/src/demo.cpp` registers kernel scenario handlers and `engine/src/process_demo.cpp` drives process management. `engine/src/schedule.cpp` accepts scheduling experiments. `engine/src/memory_demo.cpp` exercises manual paging on a scheduled workload. `engine/src/paging.cpp` prints demand paging experiments. `engine/src/debugger_demo.cpp` verifies the five debugger experiments. `engine/tests/` and `engine/benchmarks/` link the same library.
-- `frontend/src/` contains the dashboard, setup guide and UI preferences. It currently has no connection to the native library.
-- `docs/ENGINE_INTERFACE.md` is a future contract. The browser service and WASM bindings remain unimplemented.
+- `frontend/src/` contains the React views, Zustand workspace, service types and worker.
+- `docs/ENGINE_INTERFACE.md` describes the versioned browser contract in `bindings/wasm/`.

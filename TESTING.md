@@ -248,11 +248,16 @@ as described in [BENCHMARKS.md](BENCHMARKS.md).
 
 ## Browser checks
 
-Run `npm ci` and `npm run build` in `frontend/`. The build runs TypeScript before Vite.
-For optional smoke checks use a Python environment with Playwright and Chromium.
-The following commands start at the repository root.
+With [Emscripten activated](docs/WASM_INTEGRATION.md), run the browser
+suite from the repository root.
 
 ```bash
+cd frontend
+npm ci
+npm run typecheck
+npm test
+npm run build
+cd ..
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install playwright
@@ -260,9 +265,8 @@ python -m playwright install chromium
 python frontend/tests/smoke.py
 ```
 
-If a compatible browser is installed, set `CHROMIUM_PATH` to its absolute executable
-path instead of downloading another copy. The script serves only the built
-`frontend/dist/` folder on an ephemeral loopback port. At 1440×960, 1024×768,
-390×844 and 320×690 it checks navigation, clipboard access, disconnected state,
-hash-based refresh, overflow and browser exceptions. It does not test an engine
-connection. WASM, Vitest and cross-browser integration remain future work.
+The [frontend test guide](docs/FRONTEND_TESTING.md) describes the 11
+real-module service tests, 10 React tests, four Chromium viewport runs,
+missing-binary test and local timing observations. Use `CHROMIUM_PATH`
+to select an existing executable. The production smoke test exercises
+the worker, debugger, scheduling, memory and reset across all views.
