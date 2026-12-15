@@ -5,6 +5,10 @@ mixed workload at tick 24 after 267 events. P2 is running, three jobs are
 ready and one is blocked. The CPU has executed 18 of 24 ticks. Select Reset
 to see the same inputs before the first event.
 
+## Reading the current branch
+
+The scheduling editor includes jobs present at the current cursor. Seeking across a job insertion refreshes the draft. Applying it starts a fresh simulation with those inputs. If a new arrival changes the destination during a context switch, the Gantt detail names the eventual owner and the earlier reservation. Compare executed and pending events to distinguish checkpoints at the same tick.
+
 ## Controls and scenarios
 
 Play advances the simulator in batches. Pause stops after the current batch.

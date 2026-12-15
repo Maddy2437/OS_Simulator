@@ -4,7 +4,7 @@
 
 A deterministic, interactive operating-system simulator for exploring processes, CPU scheduling, virtual memory, TLB behavior, page replacement and time-travel debugging.
 
-[**Launch KERNELX**](https://maddy2437.github.io/OS_Simulator/) · [Seven demos](docs/DEMO_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation](docs/FINAL_VALIDATION_REPORT.md) · [Project report](docs/FINAL_PROJECT_REPORT.md)
+[**Launch KERNELX**](https://maddy2437.github.io/OS_Simulator/) · [Seven demos](docs/DEMO_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation](docs/FINAL_VALIDATION_REPORT.md) · [Final handoff](docs/KERNELX_FINAL_HANDOFF.md) · [Release archive](https://github.com/Maddy2437/OS_Simulator/releases/tag/v0.9.0-rc.2)
 
 [![KernelX validation](https://github.com/Maddy2437/OS_Simulator/actions/workflows/qa.yml/badge.svg?branch=main)](https://github.com/Maddy2437/OS_Simulator/actions/workflows/qa.yml)
 
@@ -96,9 +96,10 @@ ctest --test-dir build-ci --output-on-failure --no-tests=error
 node scenarios/verify.mjs
 python3 frontend/tests/smoke.py
 python3 frontend/tests/site.py
+python3 frontend/tests/acceptance.py
 ```
 
-Install the [Python and Chromium prerequisites](docs/DEVELOPMENT_SETUP.md) first. Run `bash scripts/ci.sh` for the suite including independent scheduling and paging oracles, benchmarks and scale checks. [Final results](docs/FINAL_VALIDATION_REPORT.md) cover 205 native cases, 26 frontend tests and seven replayed presets.
+Install the [Python and Chromium prerequisites](docs/DEVELOPMENT_SETUP.md) first. Run `bash scripts/ci.sh` for the suite including independent scheduling and paging oracles, benchmarks and scale checks. [Final results](docs/FINAL_VALIDATION_REPORT.md) cover 205 native cases, 29 frontend tests and seven replayed presets.
 
 ## WASM integration
 
@@ -121,7 +122,7 @@ The event heap orders equal ticks by insertion ID. TLB keys include process iden
 
 ## Performance benchmarks
 
-The [Day 9 measurements](docs/PERFORMANCE_BENCHMARKS.md) recorded 277.343 ms to drain one million preloaded native events. The [release rehearsal](docs/FINAL_VALIDATION_REPORT.md) recorded 346.1 ms for a 12-job, 8,436-event Chromium run. These exercise different workloads and are machine-specific.
+The [Day 9 measurements](docs/PERFORMANCE_BENCHMARKS.md) recorded 277.343 ms to drain one million preloaded native events. The [fresh-clone check](docs/FINAL_VALIDATION_REPORT.md) recorded 350.3 ms for a 12-job, 8,436-event Chromium run. These exercise different workloads and are machine-specific.
 
 ## Known limitations
 

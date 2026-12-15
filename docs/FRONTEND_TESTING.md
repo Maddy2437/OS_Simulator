@@ -12,14 +12,18 @@ npm run build
 cd ..
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install playwright
+python -m pip install playwright==1.62.0
 python -m playwright install chromium
 python frontend/tests/smoke.py
+python frontend/tests/site.py
+python frontend/tests/acceptance.py
 ```
 
 When a Chromium executable is already available, export `CHROMIUM_PATH`
 as its absolute path and skip the browser download. The test server uses
 an ephemeral loopback port and the production `dist` directory.
+
+See [final verification](FINAL_VALIDATION_REPORT.md) for the 29 tests and [browser journey](FINAL_END_TO_END_TEST.md) for checkpoint recovery.
 
 ## Day 9 validation
 
@@ -55,7 +59,7 @@ The branch reaches 134 events at tick 23. A custom trace tests idle time,
 permission failure and switch overhead. The independent FIFO experiment
 returns 9 then 10 faults as capacity increases from 3 to 4.
 
-## Performance sample
+## Earlier browser performance sample
 
 The production module was 548,594 bytes plus 56,948 bytes of JS glue.
 Vite reported 287.19 kB for the application JS and 90.67 kB gzipped.

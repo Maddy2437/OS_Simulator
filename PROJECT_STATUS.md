@@ -1,18 +1,18 @@
 # KERNELX project status
 
-**Day 10 of 10 · 15 December 2026 · Public release candidate**
+**Final acceptance · 15 December 2026 · COMPLETE WITH DOCUMENTED LIMITATIONS**
 
-[Launch KERNELX](https://maddy2437.github.io/OS_Simulator/) · [Demo guide](docs/DEMO_GUIDE.md) · [Final report and inventory](docs/FINAL_PROJECT_REPORT.md) · [Validation](docs/FINAL_VALIDATION_REPORT.md)
+[Launch KERNELX](https://maddy2437.github.io/OS_Simulator/) · [Demo guide](docs/DEMO_GUIDE.md) · [Final handoff](docs/KERNELX_FINAL_HANDOFF.md) · [Validation](docs/FINAL_VALIDATION_REPORT.md)
 
-The [Day 9 decision](docs/RELEASE_READINESS.md) remains conditional for a bounded Chromium demonstration. No known P0 or P1 remains in that scope. The candidate is **v0.9.0-rc.1**. The [publication workflow](https://github.com/Maddy2437/OS_Simulator/actions/workflows/qa.yml) checks the target commit before reporting success. See [GitHub releases](https://github.com/Maddy2437/OS_Simulator/releases) for the published tag and assets.
+The [Day 9 decision](docs/RELEASE_READINESS.md) remains conditional for a bounded Chromium demonstration. No known P0 or P1 remains in that scope. The candidate is **v0.9.0-rc.2**. The [publication workflow](https://github.com/Maddy2437/OS_Simulator/actions/workflows/qa.yml) checks the target commit before reporting success. See [GitHub releases](https://github.com/Maddy2437/OS_Simulator/releases) for the published tag and assets.
 
 | Verification | Result |
 |---|---|
-| Starting point | Clean main at d93ab04 with no prior tag or deployment branch |
+| Starting point | Clean main at f77afb7 (rc.1). Two independent remote clones, including corrected code at 6982f66. |
 | Native and oracles | 205/205 GoogleTests in 45 suites. Matched 1,200 schedules and 19,200 paging rows. |
-| Browser | 26/26 Vitest cases. Production build, four viewports, seven preset replays and 8,436-event run passed. |
-| Public site | [Deployment](https://github.com/Maddy2437/OS_Simulator/actions/runs/49492270724) and [live checks](https://github.com/Maddy2437/OS_Simulator/actions/runs/49492492260/job/152362319215) passed. |
-| CI | [Validation and hosted sanitizer jobs](https://github.com/Maddy2437/OS_Simulator/actions/runs/49492492260) passed for fd6c70d. Release requires another successful run on the target revision. |
+| Browser | 29/29 Vitest cases. Production build, four viewports, seven preset replays and 8,436-event run passed. |
+| Public site | [Deployment](https://github.com/Maddy2437/OS_Simulator/actions/runs/49571923537) and [live checks](https://github.com/Maddy2437/OS_Simulator/actions/runs/49571955749/job/152639602879) passed. |
+| CI | [Validation and hosted sanitizer jobs](https://github.com/Maddy2437/OS_Simulator/actions/runs/49571955749) passed for 6982f66. Release publication verifies the tag and downloaded ZIP on the documentation commit. |
 
 ## Run locally
 

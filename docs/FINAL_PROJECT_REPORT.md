@@ -1,6 +1,6 @@
 # KERNELX · final project report
 
-15 December 2026 · Release candidate v0.9.0-rc.1
+15 December 2026 · Release candidate v0.9.0-rc.2 · [Final handoff and browser coverage](KERNELX_FINAL_HANDOFF.md)
 
 ## 1. Executive summary
 
@@ -29,7 +29,7 @@ Complete means verified in the stated educational scope. Additional rows make th
 | Time-travel debugger | Complete | [System tests](../engine/tests/system_tests.cpp) and [replay tests](../engine/tests/replay_integration_tests.cpp) |
 | WASM integration | Complete | [Real-module runner](../scenarios/verify.mjs), clean binary comparison and public workflow |
 | React frontend | Complete | Six views in Chromium, [browser tests](../frontend/tests/smoke.py) and [captures](assets/screenshots) |
-| Deployment | Complete | [Pages](https://maddy2437.github.io/OS_Simulator/) and [hosted verification](https://github.com/Maddy2437/OS_Simulator/actions/runs/49492492260/job/152362319215) |
+| Deployment | Complete | [Pages](https://maddy2437.github.io/OS_Simulator/) and [hosted verification](https://github.com/Maddy2437/OS_Simulator/actions/runs/49571955749/job/152639602879) |
 | Browser parity with native process and memory commands | Partial | The editor exposes one I/O plan per job, timed references and job forks. See [limits](KNOWN_LIMITATIONS.md). |
 | Persistent sessions and physical disk simulation | Missing | No session archive, program byte storage or backing disk |
 | Other browser engines and long-duration soak | Unverified | Only the documented Chromium scenarios and stress runs were measured |
@@ -40,15 +40,15 @@ All subsystems share a single event order. At an RR boundary a new arrival can p
 
 ## 6. Testing and validation
 
-All 205 native tests across 45 suites and 26 Vitest cases passed. Scheduling and paging oracles matched the expected results. Seven production presets replayed to equal final projections. The hosted job ran sanitizers and browser checks including the deployed site. The [validation report](FINAL_VALIDATION_REPORT.md) distinguishes fresh local runs, hosted checks and earlier evidence.
+All 205 native tests across 45 suites and 29 Vitest cases passed. Scheduling and paging oracles matched the expected results. Seven production presets replayed to equal final projections. The hosted job ran sanitizers and browser checks including the deployed site. The [validation report](FINAL_VALIDATION_REPORT.md) distinguishes fresh local runs, hosted checks and earlier evidence.
 
 ## 7. Performance
 
-A native RR workload of 1,000 jobs and 101,000 events took a median 24.0351 ms. A local production Chromium run of 8,436 events took 346.1 ms. The native test uses one warm-up and five timed iterations. The browser result includes UI work in a single run. Earlier [debugger measurements](PERFORMANCE_BENCHMARKS.md) for 100,000 events with checkpoint interval 50 estimated 29,455,313 bytes of checkpoint storage. Capturing all active state is still costly for large traces.
+A native RR workload of 1,000 jobs and 101,000 events took a median 23.159 ms. A local production Chromium run of 8,436 events took 350.3 ms. The native test uses one warm-up and five timed iterations. The browser result includes UI work in a single run. Earlier [debugger measurements](PERFORMANCE_BENCHMARKS.md) for 100,000 events with checkpoint interval 50 estimated 29,455,313 bytes of checkpoint storage. Capturing all active state is still costly for large traces.
 
 ## 8. Deployment
 
-GitHub Pages serves static files from the same repository's gh-pages branch. The [deployment procedure](DEPLOYMENT.md) documents the exact deployment revision, artifact layout, MIME checks, hash navigation, updates and rollback. The release workflow verifies a ZIP checksum before publishing and checks the tag target. The [workflow run list](https://github.com/Maddy2437/OS_Simulator/actions/workflows/qa.yml) is authoritative for publication status.
+GitHub Pages serves static files from the same repository's gh-pages branch. The [deployment record](PRODUCTION_VERIFICATION.md) documents the exact deployment revision, artifact layout, MIME checks, hash navigation, updates and rollback. The release workflow verifies a ZIP checksum before publishing and checks the tag target. The [workflow run list](https://github.com/Maddy2437/OS_Simulator/actions/workflows/qa.yml) is authoritative for publication status.
 
 ## 9. Limitations
 

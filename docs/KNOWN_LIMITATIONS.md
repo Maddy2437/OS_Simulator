@@ -35,7 +35,7 @@ declares an older runtime and ran on Node 24. Recheck it on runner upgrades.
   resident pages. The Belady comparison always uses the classic trace.
 - Browser checkpoints occur every 25 events. A manual save is refused
   once the store has 1,000 snapshots. A session allows 12 branches including
-  main. Browser branching adds one job. The timeline lists the active
+  main. Browser branching adds one job per fork. Applying a draft requires at most 12 jobs and starts a new session. Moving across an insertion resets unsaved draft edits. The timeline lists the active
   branch's own checkpoints. Comparison selectors include other branches.
 - Execution position is the number of completed events. The sequence column
   is the insertion ID. Tick seek covers recorded history only. Pause can

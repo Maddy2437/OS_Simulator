@@ -2,6 +2,10 @@
 
 **Live** · [KERNELX on GitHub Pages](https://maddy2437.github.io/OS_Simulator/)
 
+The current deployment and public journey are recorded in [production verification](PRODUCTION_VERIFICATION.md).
+
+## Original rc.1 deployment
+
 The [Pages deployment](https://github.com/Maddy2437/OS_Simulator/actions/runs/49492270724) published [0bed728](https://github.com/Maddy2437/OS_Simulator/commit/0bed72893f335d89fe973f5f79621dc9403fd17d) from the root of the existing repository's `gh-pages` branch. Its files are a static build, with a `.nojekyll` marker. The source and tests remain on main. The site uses no runtime keys, paid services, API server or environment variables.
 
 [Hosted Playwright verification](https://github.com/Maddy2437/OS_Simulator/actions/runs/49492492260/job/152362319215) loaded the public URL in Chromium, checked the application/wasm response, inspected P2, ran Time travel to 117 events, checked CPU scheduling, rewound to 42, found P1's dirty frame and reloaded the Memory Explorer route. No page or console error was observed. Local direct access returned ERR_EMPTY_RESPONSE in the restricted workspace. The hosted runner supplied the independent public check.

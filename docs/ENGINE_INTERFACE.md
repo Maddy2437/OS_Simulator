@@ -23,7 +23,7 @@ No native object handle or heap address enters the component tree.
 | `seek`, `time` | Seek to an executed position or the last recorded event through an inclusive tick |
 | `checkpoint`, `restore` | Create a manual checkpoint or restore a snapshot and its owning branch |
 | `fork`, `select` | Add a job on a new branch at the cursor or select an existing branch tip |
-| `diff` | Compare two native snapshots and project before and after fields |
+| `diff` | Compare two native snapshots and project before and after fields including executed and pending event counts |
 | `compare` | Run the six native algorithms independently on the applied job set |
 | `belady` | Run the built-in trace under three policies with three and four frames |
 | `probe` | Execute a read, write or instruction check on a restored temporary copy |
