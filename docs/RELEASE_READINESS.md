@@ -20,7 +20,9 @@
 - [Baseline](PERFORMANCE_BASELINE.md) and [candidate measurements](PERFORMANCE_BENCHMARKS.md). The debugger reduced DOM work. Kernel speed at 1M events varied and the candidate median was lower.
 - [First hosted pass](https://github.com/Maddy2437/OS_Simulator/actions/runs/49453423838) and [workflow including sanitizers](https://github.com/Maddy2437/OS_Simulator/actions/runs/49453859307). The hosted leak-enabled job passed all 205 tests with ASan and UBSan. Local LeakSanitizer could not complete teardown under tracing. Verify the exact final commit in [Actions](https://github.com/Maddy2437/OS_Simulator/actions/workflows/qa.yml) before tagging.
 
-## Day 10 checklist · pending
+## Day 10 checklist at handoff · historical
+
+For the subsequent public deployment, CI results and release decision see the [final report](FINAL_PROJECT_REPORT.md) and [project status](../PROJECT_STATUS.md).
 
 - [ ] Polish the final README and link the verified QA evidence.
 - [ ] Reconcile architecture and event-flow diagrams with the implemented worker and engine.

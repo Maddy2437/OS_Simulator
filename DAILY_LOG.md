@@ -680,3 +680,11 @@ and [inventory](docs/PROJECT_HEALTH_AUDIT.md). No prior workflow existed.
 - The [release decision](docs/RELEASE_READINESS.md) records outstanding P2/P3
   items. No Day 10 work started. Find this handoff with
   `git log -1 --format=%H -- DAILY_LOG.md`.
+
+## Day 10 · 15 December 2026 · Public release candidate
+
+- Audited clean main at d93ab04, the Day 9 conditional decision, actual source, workflows and release history. Retained the existing rights-reserved license and avoided a stable designation.
+- Added keyboard access to the simulation, a seven-preset launcher, production notices, real screenshot capture and a live-site test. [fd6c70d](https://github.com/Maddy2437/OS_Simulator/commit/fd6c70de82c6f07f9e0e14100d76131cee67d00e) also gates prerelease packaging on both validation jobs.
+- Clean local Release and WASM builds passed. 205 native tests, 26 frontend tests, 1,200 schedules, 300 paging traces and seven complete preset replays passed. Recorded 11 real captures including a mobile dashboard. See [validation and timings](docs/FINAL_VALIDATION_REPORT.md).
+- Staged the production bundle on gh-pages at 0bed728. [Pages](https://github.com/Maddy2437/OS_Simulator/actions/runs/49492270724) deployed it. Local public access failed with ERR_EMPTY_RESPONSE. [Hosted Chromium](https://github.com/Maddy2437/OS_Simulator/actions/runs/49492492260/job/152362319215) verified the actual site including rewind and hash reload. The separate hosted sanitizer job passed.
+- Reconciled the README, diagrams, setup, [demo guide](docs/DEMO_GUIDE.md), [final report](docs/FINAL_PROJECT_REPORT.md) and [release notes](docs/RELEASE_NOTES.md). Cross-browser testing, persistence and sustained memory testing remain open. The release workflow checks the tag against the tested commit and the two downloadable assets. See [release history](https://github.com/Maddy2437/OS_Simulator/releases) for the publication record.

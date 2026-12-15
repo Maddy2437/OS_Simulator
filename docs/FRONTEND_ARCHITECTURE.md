@@ -89,3 +89,7 @@ horizontal scrolling, CPU chart zoom and a memoized workload editor.
 
 See [interface](ENGINE_INTERFACE.md), [views](UI_COMPONENTS.md),
 [build](WASM_INTEGRATION.md) and [tests](FRONTEND_TESTING.md).
+
+## Release interface
+
+The first keyboard Tab reveals **Skip to simulation**. Quick guide uses a native dialog with seven workload buttons sourced from the same array as the scenario selector. Choosing a preset clears the previous session. The opening preview is exclusive to startup. The six views use fragment navigation, so refreshing a view loads the same static entry point and a fresh simulation. [Smoke coverage](../frontend/tests/smoke.py) includes keyboard selection and reset. [Deployment checks](../frontend/tests/site.py) cover a project subdirectory and refresh.

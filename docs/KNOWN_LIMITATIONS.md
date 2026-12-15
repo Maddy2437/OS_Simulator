@@ -1,6 +1,6 @@
 # Current browser limits
 
-Day 9 validation covers the production Chromium build. See the
+The [final validation](FINAL_VALIDATION_REPORT.md) covers Chromium and the [deployed build](DEPLOYMENT.md). See the
 [issue register](RELEASE_READINESS.md), [QA cases](QA_REPORT.md) and
 [measured limits](PERFORMANCE_BENCHMARKS.md). The demonstrated browser load
 was 12 jobs and 8,436 events. The one-million-event result covers the native
@@ -42,7 +42,7 @@ declares an older runtime and ran on Node 24. Recheck it on runner upgrades.
   finish an in-flight batch. The event list is paged, but histories and
   checkpoints remain resident. Full CPU and memory projections and dense
   Gantt charts can become expensive on long traces. Event ticks now share two SVG paths.
-- The build requires Emscripten. Generated binaries are excluded from Git.
+- The build requires Emscripten. Generated binaries are excluded from main. The Pages branch contains a built site.
   Chromium is the verified browser. Other engines, automated accessibility
-  audits, remote hosting and production network performance remain unverified.
+  audits and production network performance remain unverified.
   See [frontend testing](FRONTEND_TESTING.md).
