@@ -16,7 +16,9 @@ def navigate(page, name):
     if page.viewport_size["width"] <= 900:
         button(page, "Open navigation").click()
     page.get_by_role("navigation").get_by_text(name, exact=True).click()
-    expect(page.locator("h1")).to_be_visible()
+    title = {"Dashboard": "System overview", "CPU Scheduling": "CPU scheduling",
+             "Debugger": "Time-travel debugger"}.get(name, name.capitalize())
+    expect(page.locator("h1")).to_have_text(title)
     assert page.evaluate("document.body.scrollWidth <= window.innerWidth"), name
 
 
@@ -157,8 +159,6 @@ def check_synchronization(page):
     for name in ("Dashboard", "Process Explorer", "CPU Scheduling", "Memory Explorer",
                  "Event Inspector", "Debugger"):
         navigate(page, name)
-        title = {"Dashboard": "System overview", "CPU Scheduling": "CPU scheduling", "Debugger": "Time-travel debugger"}.get(name, name.capitalize())
-        expect(page.locator("h1")).to_have_text(title)
         button(page, "Step forward").click()
         expect(cursor).to_have_text("1")
         button(page, "Reset").click()

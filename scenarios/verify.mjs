@@ -93,6 +93,10 @@ for (const scenario of scenarios) {
     }
     call('restore', { id: saved })
     assert.deepEqual(finish(), end)
+    if (process.argv.includes('--events')) {
+      if (scenario.name === 'Time travel') console.log(JSON.stringify(end.events))
+      continue
+    }
     console.log(scenario.name, {
       position,
       time,

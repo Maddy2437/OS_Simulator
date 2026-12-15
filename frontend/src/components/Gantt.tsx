@@ -4,21 +4,26 @@ import { useConfig, useStateView } from '../store/workspace'
 import { algorithms, type Segment } from '../services/types'
 import { color, Empty, Link, Panel, pid } from './common'
 
-export function describe(s: Segment) {
+export function describe(s: Segment, dispatched?: number | null) {
+  const redirected = dispatched && dispatched !== s.reserved
   const label = s.pid
     ? pid(s.pid)
     : s.kind === 'Idle'
       ? 'Idle'
-      : 'Switch ' + pid(s.from) + ' → ' + pid(s.reserved)
+      : 'Switch ' +
+        pid(s.from) +
+        ' → ' +
+        (redirected ? pid(dispatched) + ' (reserved ' + pid(s.reserved) + ')' : pid(s.reserved))
   return label + ' · [' + s.start + ', ' + s.end + ') · ' + (s.end - s.start) + ' ticks'
 }
 
 export function Gantt({ compact = false }: { compact?: boolean }) {
-  const { segments, time, processes } = useStateView()
+  const { segments, time, processes, running } = useStateView()
   const config = useConfig()
   const [zoom, setZoom] = useState(1)
   const [selected, select] = useState<number>()
-  const segment = selected === undefined ? null : segments[selected]
+  // A switch records the initial reservation. A better arrival can win before dispatch.
+  const detail = (i: number) => describe(segments[i], i + 1 < segments.length ? segments[i + 1].pid : running)
   const interval = Math.max(1, Math.ceil(time / Math.max(12, segments.length * 1.2)))
   const labels = Array.from({ length: Math.ceil(time / interval) }, (_, i) => i * interval)
   if (labels.length > 1 && time - labels.at(-1)! < interval * 0.65) labels.pop()
@@ -59,8 +64,8 @@ export function Gantt({ compact = false }: { compact?: boolean }) {
                 {segments.map((s, i) => (
                   <button
                     key={s.start}
-                    title={describe(s)}
-                    aria-label={describe(s)}
+                    title={detail(i)}
+                    aria-label={detail(i)}
                     className={'segment ' + s.kind}
                     style={{
                       width: (100 * (s.end - s.start)) / time + '%',
@@ -87,8 +92,8 @@ export function Gantt({ compact = false }: { compact?: boolean }) {
             </div>
           </div>
           <div className="legend row">
-            {segment ? (
-              <strong>{describe(segment)}</strong>
+            {selected !== undefined && segments[selected] ? (
+              <strong>{detail(selected)}</strong>
             ) : (
               <>
                 {processes

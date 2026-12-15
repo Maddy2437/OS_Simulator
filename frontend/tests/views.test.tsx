@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { App } from '../src/App'
 import { act as command, patch, useWorkspace } from '../src/store/workspace'
 import { service as live, SimulationService } from '../src/services/simulation'
-import { scenarios } from '../src/pages/scenarios'
+import { scenarios, job } from '../src/pages/scenarios'
 import { createSession } from './wasm'
 import type { Session, State, Capabilities } from '../src/services/types'
 
@@ -161,4 +161,43 @@ test('rejected overlapping seek resynchronizes to the completed native step', as
   } finally {
     send.mockRestore()
   }
+})
+
+test('a redirected switch names the actual next CPU owner and the original reservation', async () => {
+  const config = {
+    ...scenarios[2],
+    algorithm: 'srtf' as const,
+    overhead: 3,
+    jobs: [job('short', 0, 1), job('long', 0, 10), job('arrival', 2, 2)],
+  }
+  const service = new SimulationService(async (cmd) => native.request(cmd.op, cmd))
+  await service.loadScenario(config)
+  const end = await service.run()
+  expect(end.segments[1]).toMatchObject({ from: 1, reserved: 2, start: 1, end: 4 })
+  expect(end.segments[2].pid).toBe(3)
+  patch({ config, state: end })
+  view('scheduling')
+  const bar = screen.getByRole('button', { name: /Switch P1/ })
+  expect(bar.title).toContain('Switch P1 → P3 (reserved P2)')
+  fireEvent.focus(bar)
+  expect(screen.getByText(bar.title)).toBeTruthy()
+})
+
+test('the editor follows added jobs when rewinding across a fork', async () => {
+  const config = scenarios[6]
+  const service = new SimulationService(async (cmd) => native.request(cmd.op, cmd))
+  await service.loadScenario(config)
+  await service.execute({ op: 'advance', steps: 42 })
+  const fork = await service.execute({ op: 'fork', name: 'third job', burst: 3 })
+  patch({ config, state: fork })
+  view('scheduling')
+  expect(fork.processes).toHaveLength(3)
+  expect(screen.queryByLabelText('burst P3')).not.toBeNull()
+  expect((screen.getByLabelText('arrival P3') as HTMLInputElement).value).toBe('3')
+  const earlier = await service.seek(41)
+  flush(() => patch({ state: earlier }))
+  expect(screen.queryByLabelText('burst P3')).toBeNull()
+  const later = await service.seek(42)
+  flush(() => patch({ state: later }))
+  expect((screen.getByLabelText('burst P3') as HTMLInputElement).value).toBe('3')
 })

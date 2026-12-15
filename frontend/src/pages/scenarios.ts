@@ -133,6 +133,7 @@ export const scenarios: Scenario[] = [
 ]
 export function validate(s: Scenario) {
   const within = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max
+  if (!within(s.jobs.length, 1, 12)) return 'Use 1–12 jobs to apply a workload. Remove extra jobs first.'
   if (!within(s.quantum, 1, 100) || !within(s.overhead, 0, 20))
     return 'Use a quantum of 1–100 and a switch cost of 0–20 ticks.'
   if (!within(s.frames, 1, 64) || !within(s.tlb, 1, 32)) return 'Use 1–64 frames and 1–32 TLB entries.'

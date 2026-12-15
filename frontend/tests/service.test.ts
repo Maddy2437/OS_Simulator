@@ -199,3 +199,17 @@ test('a fresh module has no state or history from another session', async () => 
     second.delete()
   }
 })
+
+test('same-tick notification checkpoints expose distinct cursors and queue sizes', async () => {
+  await service.loadScenario(debug)
+  const first = await service.execute({ op: 'advance', steps: 43 })
+  const a = (await service.createCheckpoint()).checkpoints.at(-1)!.id
+  const next = await service.stepForward()
+  const b = (await service.createCheckpoint()).checkpoints.at(-1)!.id
+  expect(next.time).toBe(first.time)
+  expect(next.pending).toBe(first.pending - 1)
+  const diff = await service.diff(a, b)
+  expect(diff.identical).toBe(false)
+  expect(diff.rows).toContainEqual({ label: 'Executed events', before: 43, after: 44 })
+  expect(diff.rows).toContainEqual({ label: 'Pending events', before: first.pending, after: next.pending })
+})

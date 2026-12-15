@@ -5,7 +5,7 @@ import { Gantt } from '../components/Gantt'
 import { Panel, percent, Pid, Stats, Table } from '../components/common'
 import { algorithms, type Algorithm, type Job, type Scenario, type ScheduleResult } from '../services/types'
 import { service } from '../services/simulation'
-import { load, useCaps, useConfig, useStateView } from '../store/workspace'
+import { load, useCaps, useConfig, useStateView, useWorkspace } from '../store/workspace'
 import { job, validate } from './scenarios'
 import { Decisions } from './Overview'
 
@@ -96,7 +96,13 @@ function TraceEditor({ config, change }: { config: Scenario; change: (ops: Scena
 const Configuration = memo(function Configuration() {
   const original = useConfig(),
     caps = useCaps()
-  const [config, set] = useState<Scenario>(original)
+  // Branch edits append CPU-only jobs. Keep the original I/O plans for the other rows.
+  const [config, set] = useState<Scenario>(() => {
+    const extra = useWorkspace.getState().state!.processes.slice(original.jobs.length)
+    if (!extra.length) return original
+    const jobs = original.jobs.concat(extra.map((p) => job(p.name, p.arrival, p.burst, p.priority)))
+    return { ...original, jobs }
+  })
   const update = (edits: Partial<Scenario>) => set({ ...config, ...edits })
   const edit = (i: number, edits: Partial<Job>) =>
     update({ jobs: config.jobs.map((j, k) => (k === i ? { ...j, ...edits } : j)) })
@@ -246,6 +252,11 @@ const Configuration = memo(function Configuration() {
   )
 })
 export function Scheduling() {
+  // Crossing a recorded job insertion changes the comparison inputs, even on the same branch.
+  const count = useStateView().processes.length
+  return <SchedulingView key={count} />
+}
+function SchedulingView() {
   const s = useStateView(),
     caps = useCaps(),
     m = s.metrics

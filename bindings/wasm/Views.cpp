@@ -182,6 +182,8 @@ JS diff(const DebuggerController& d, SnapshotId a, SnapshotId b) {
         return out;
     };
     add("Virtual time", js(delta.kernel.before.now), js(delta.kernel.after.now));
+    add("Executed events", js(d.snapshots().get(a).metadata.position), js(d.snapshots().get(b).metadata.position));
+    add("Pending events", js(delta.kernel.before.pending), js(delta.kernel.after.pending));
     add("CPU owner", js(delta.running.before), js(delta.running.after));
     add("Ready", queue(delta.ready.before), queue(delta.ready.after));
     add("Blocked", blocked(a), blocked(b));
