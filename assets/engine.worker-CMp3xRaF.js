@@ -1,0 +1,1 @@
+(function(){"use strict";let o;async function i(e){const t=(await import(e)).default,s=await t();return new s.Session}self.onmessage=async({data:{id:e,command:t,url:s}})=>{let a;try{o??=i(s);const n=await o;a={id:e,reply:n.request(t.op,t)}}catch(n){a={id:e,reply:{ok:!1,code:"LOAD",message:String(n)}}}self.postMessage(a)}})();
