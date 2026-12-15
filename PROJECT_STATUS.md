@@ -1,71 +1,54 @@
 # KERNELX project status
 
-**Day 7 of 10 · 14 December 2026 · Time-travel debugger**
+**Day 8 of 10 · 15 December 2026 · Interactive browser simulator**
 
-| Item | Verified result |
+The [existing repository](https://github.com/Maddy2437/OS_Simulator) now
+runs the C++20 engine in a WebAssembly worker. The [user guide](docs/USER_GUIDE.md)
+walks through all six views, seven scenarios and a reproducible rewind exercise.
+
+| Verification | Result |
 | --- | --- |
-| Repository | [Maddy2437/OS_Simulator](https://github.com/Maddy2437/OS_Simulator), public, branch `main` |
-| Code and tests | [c8364fc7194207423713adb2e534001039cddeb2](https://github.com/Maddy2437/OS_Simulator/commit/c8364fc7194207423713adb2e534001039cddeb2) |
-| Published implementation and technical guides | [37c1af1208aef1a8dbae86adacb00890282b1564](https://github.com/Maddy2437/OS_Simulator/commit/37c1af1208aef1a8dbae86adacb00890282b1564) |
-| Current tip including handoff | [Main history](https://github.com/Maddy2437/OS_Simulator/commits/main/) or `git rev-parse origin/main` after fetching |
-| Native | Debug, Release, tests-off Release and a fresh Release export of the published implementation passed. |
-| Tests | 200/200 GoogleTests in 44 suites passed in Debug, Release, ASan/UBSan and clean Release. Leak detection was disabled. |
-| Independent checks | 1,200 scheduling comparisons and 300 paging runs covering 19,200 access rows passed in Debug, Release and clean Release. |
-| Frontend regression | Production build and Playwright checks at 1440, 1024, 390 and 320 pixels passed. The frontend was unchanged. |
+| Day 7 baseline | Clean `main` at `a22c504`. All 200 tests passed in Debug and Release before integration. |
+| Browser code on main | [5f87b98](https://github.com/Maddy2437/OS_Simulator/commit/5f87b9887f32107d993e61706b0a4296203c9db7). Fetched tree `7ee67c922df247de703f2dbac1f86c8bad9b6878` matches the clean build. |
+| Technical guides on main | [ee211e2](https://github.com/Maddy2437/OS_Simulator/commit/ee211e2f7bee6f3cac8a2af1fcdcdfe21b1cbc9e). The final status and log revision is available in [main history](https://github.com/Maddy2437/OS_Simulator/commits/main/). |
+| Native builds | Debug, Release, tests-off Release, ASan/UBSan and clean Release passed. Leak checking was disabled. |
+| Regression suite | 200/200 GoogleTests in 44 suites, 1,200 schedule checks and 300 paging runs covering 19,200 reference rows |
+| Browser build | Emscripten 4.0.20, TypeScript and Vite production build passed. The clean export produced identical static files. |
+| Frontend tests | 11/11 real-module service tests and 10/10 React tests passed |
+| Playwright | Four complete Chromium viewport runs and the missing-binary check passed |
 
-## Current capabilities
+## Run locally
 
-The [native debugger](TIME_TRAVEL_DEBUGGER.md) captures a complete
-[resume image](SNAPSHOT_DESIGN.md) of the built-in simulation. It restores
-pending work, process and CPU state, address spaces, frames, TLB lines,
-replacement progress, counters and history. The [replay model](REPLAY_MODEL.md)
-supports single-event undo and redo, timestamp and sequence searches,
-manual and periodic checkpoints, history filters, typed comparisons
-and independent branches.
-
-The demo restored event position 42 at tick 3, reversed a dirty eviction
-and reproduced the original 117-event history after 95 replayed dispatches.
-The original ended at tick 17. Adding a three-tick job produced a separate
-134-event run ending at tick 23. See the [benchmark results](BENCHMARKS.md)
-for checkpoint intervals of 10, 50 and 100 events.
+Activate [Emscripten and Node.js](docs/WASM_INTEGRATION.md), then run
 
 ```bash
-cmake -S . -B build-Release -DCMAKE_BUILD_TYPE=Release -DKERNELX_BUILD_BENCHMARKS=ON
-cmake --build build-Release --parallel 4
-ctest --test-dir build-Release --output-on-failure
-./build-Release/engine/kernelx_debugger_demo
-./build-Release/engine/kernelx_debugger_benchmark
+cd frontend
+npm ci
+npm run dev
 ```
 
-Previous milestones remain available through the [process manager](PROCESS_MANAGEMENT.md),
-[six scheduling policies](CPU_SCHEDULING.md), [virtual memory](MEMORY_MANAGEMENT.md)
-and [TLB and page replacement](PAGING_PERFORMANCE.md).
+`npm test` runs Vitest and `npm run build` produces the production files.
+See [browser validation](docs/FRONTEND_TESTING.md) and [native validation](TESTING.md).
 
-## Limits
+## Implemented and verified
 
-- Snapshots are in memory and cover built-in ProcessManager scenarios.
-  External selectors, arbitrary callbacks and failed or active dispatches
-  cannot be checkpointed. Start the controller before the first dispatch.
-- Checkpoints retain pending queues and active state by value. History
-  grows with execution. A branch copies the recorded row prefix. There
-  is no archival file format or automatic retention limit.
-- Optimal requires a predefined trace. The memory model stores metadata
-  without program bytes. Dirty write-backs consume zero virtual ticks.
-- LeakSanitizer remains unverified. The browser bridge, interactive
-  visualization, CI and deployment remain open.
+- [React and Zustand](docs/FRONTEND_ARCHITECTURE.md) share a single live
+  engine projection across the dashboard, process, CPU, memory, event and
+  debugger views. The [worker contract](docs/ENGINE_INTERFACE.md) exposes
+  detached state, incremental history and structured errors.
+- The workload editor configures jobs, I/O, priorities, all six scheduling
+  policies, switching cost, quantum, frames, TLB and reference traces.
+  Scheduling metrics, Gantt intervals and explanations come from C++.
+- Memory inspection covers frame ownership, page tables, access rights,
+  translation probes, TLB entries and replacement decisions. The independent
+  Belady experiment reproduces 9 and 10 FIFO faults with 3 and 4 frames.
+- The browser restores and replays the [native debugger](TIME_TRAVEL_DEBUGGER.md)
+  experiment through 117 events and tick 17. The additional-job branch
+  reaches 134 events and tick 23. Returning to main preserves its history.
 
-## Day 8 handoff
+## Day 9 readiness
 
-Day 8 targets frontend visualization. The proposed integration work is to
-
-1. Expose the debugger through a typed browser adapter, preserving 64-bit
-   IDs and ticks. Start with the [proposed interface](docs/ENGINE_INTERFACE.md).
-2. Bind timeline navigation, playback, checkpoints and branch selection
-   to native commands. Identify same-tick events by execution position.
-3. Synchronize process and ready-queue views, CPU and Gantt history,
-   memory mappings, TLB activity, page faults and state comparisons.
-4. Validate the displayed states against the five native experiments,
-   including undo at position 43 and restoration of the original branch.
-
-No Day 8 implementation has started. The next daily brief sets the final
-scope. See the [test guide](TESTING.md) and [daily log](DAILY_LOG.md).
+The Day 8 application is buildable and ready for the next brief. Day 9 has
+not started. No deployment was performed. Sessions remain in memory, the
+browser uses bounded inputs and Chromium is the verified browser. See
+[known limitations](docs/KNOWN_LIMITATIONS.md) and the [daily log](DAILY_LOG.md).

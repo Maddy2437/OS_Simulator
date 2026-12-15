@@ -581,3 +581,72 @@ in the final handoff commit. On the Day 7 checkout its SHA is available
 with `git log -1 --format=%H -- DAILY_LOG.md`.
 
 Day 8 will address visualization. Browser integration remains unimplemented.
+
+## Day 8 · 14–15 December 2026 · WebAssembly and interactive views
+
+### Baseline
+
+Checked local and remote `main` at `a22c50458f2b845d810b60f61d966248969626c3`.
+Inspected the C++ sources, tests, CMake targets, documentation, preview
+dashboard and its dependencies. The [audit matrix](docs/FRONTEND_ARCHITECTURE.md)
+records the six existing native capabilities. The browser binding was empty.
+Before edits, Debug and Release each passed 200 tests. Native demos,
+1,200 schedule checks, 19,200 paging rows, the frontend production build
+and the original Playwright smoke test at four widths passed.
+
+### Integration
+
+- Linked the existing library to an Emscripten 4.0.20 Embind session.
+  Addressed wasm32 size and iterator warnings in native code. The bounded
+  [interface](docs/ENGINE_INTERFACE.md) uses structured values and safe
+  integer checks. Generated JS glue, binaries and build trees stay outside Git.
+- Added worker initialization, serialized requests, bounded playback, pause
+  between batches, history deltas, stale-result handling and Zustand state.
+  The initial mixed scenario runs through tick 24. Reset loads event zero.
+- Replaced previews with six pages and added seven workload inputs, trace
+  editing, scheduling comparisons, memory probes on recovered state, event
+  filtering and paginated history. Integrated seek, undo, checkpoints,
+  snapshot differences and add-job branching.
+- The first jsdom run resolved the generated binary against an HTTP URL.
+  Tests now supply the actual local binary bytes. A dialog-close error was
+  fixed by checking the open state. A Playwright locator matched snapshot
+  options and the visible row, so the assertion now targets the visible label.
+
+### Results
+
+Native Debug, Release and tests-off Release builds passed. All 200 tests
+passed in Debug, Release and ASan/UBSan with leak checking disabled. The
+original demos matched their baseline outputs. Both independent checks
+passed in Debug, Release and a clean Release export. The clean export used
+cached GoogleTest sources, a fresh `npm ci` and its own CMake build trees.
+
+The [browser tests](docs/FRONTEND_TESTING.md) passed type checking, all 21
+Vitest cases, production packaging and Chromium workflows at 1440×960,
+1024×768, 390×844 and 320×690. Blocking WASM also produced the expected
+error and disabled controls. The Vite dev worker ran the mixed workload
+through position 415 at tick 64. The clean production directory matched
+the working build byte for byte.
+
+At position 42 the debugger showed two faults and two resident frames.
+Position 43 recorded the dirty victim and write-back. Undo restored the
+original mapping. Forward replay matched the recorded events and state at
+position 117, tick 17. The three-tick job branch completed at position 134,
+tick 23. The native paging comparison produced 9/10 FIFO, 10/8 LRU and
+7/6 Optimal faults with three/four frames.
+
+### Publication and handoff
+
+Reviewed diffs, changed paths, generated-file exclusions, credential
+patterns, whitespace and documentation links. Published to the existing
+main branch through the GitHub Git API with a checked parent and a
+non-forced update. Fetched the commits back and verified the source tree.
+
+- [e14ce25](https://github.com/Maddy2437/OS_Simulator/commit/e14ce252af5e2be92c3d3163cb9813c8dbe8943f) adds the native browser binding and portability fixes.
+- [e12d0d6](https://github.com/Maddy2437/OS_Simulator/commit/e12d0d660bdc3331caea49e108eac7c1bf67d1b8) adds the worker, typed service and workload inputs.
+- [5f87b98](https://github.com/Maddy2437/OS_Simulator/commit/5f87b9887f32107d993e61706b0a4296203c9db7) connects the interactive views and end-to-end tests.
+- [ee211e2](https://github.com/Maddy2437/OS_Simulator/commit/ee211e2f7bee6f3cac8a2af1fcdcdfe21b1cbc9e) documents the build, architecture, UI and validation.
+
+The final handoff changes this log and [project status](PROJECT_STATUS.md).
+Run `git log -1 --format=%H -- DAILY_LOG.md` on the Day 8 checkout to
+resolve that revision. [Browser limitations](docs/KNOWN_LIMITATIONS.md)
+remain documented. Day 9 has not started.
