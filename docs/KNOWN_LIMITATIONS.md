@@ -1,5 +1,18 @@
 # Current browser limits
 
+Day 9 validation covers the production Chromium build. See the
+[issue register](RELEASE_READINESS.md), [QA cases](QA_REPORT.md) and
+[measured limits](PERFORMANCE_BENCHMARKS.md). The demonstrated browser load
+was 12 jobs and 8,436 events. The one-million-event result covers the native
+event kernel. Browser performance, memory use and accessibility outside the
+tested cases remain open. PID, type and tick filters support structured search.
+There is no free-text history index.
+
+The application has no runtime dependency on an external simulation service.
+Installation still requires tool and package downloads unless cached. npm
+flagged the esbuild postinstall script for review. The tested SDK setup action
+declares an older runtime and ran on Node 24. Recheck it on runner upgrades.
+
 - This build targets a single browser tab. Workloads, checkpoints and branches
   live in memory. Reset, reload and applying a scenario discard them.
   There is no import/export UI or persistent debugger archive.
@@ -28,7 +41,7 @@
   is the insertion ID. Tick seek covers recorded history only. Pause can
   finish an in-flight batch. The event list is paged, but histories and
   checkpoints remain resident. Full CPU and memory projections and dense
-  timeline markers can become expensive on long traces.
+  Gantt charts can become expensive on long traces. Event ticks now share two SVG paths.
 - The build requires Emscripten. Generated binaries are excluded from Git.
   Chromium is the verified browser. Other engines, automated accessibility
   audits, remote hosting and production network performance remain unverified.

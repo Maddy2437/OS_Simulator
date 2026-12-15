@@ -1,21 +1,20 @@
 # KERNELX project status
 
-**Day 8 of 10 · 15 December 2026 · Interactive browser simulator**
+**Day 9 of 10 · 15 December 2026 · Release stabilization**
 
-The [existing repository](https://github.com/Maddy2437/OS_Simulator) now
-runs the C++20 engine in a WebAssembly worker. The [user guide](docs/USER_GUIDE.md)
-walks through all six views, seven scenarios and a reproducible rewind exercise.
+**Conditionally ready** for the documented Chromium demonstration.
+[Decision and pending Day 10 checklist](docs/RELEASE_READINESS.md) ·
+[Health audit](docs/PROJECT_HEALTH_AUDIT.md) · [QA report](docs/QA_REPORT.md)
 
 | Verification | Result |
 | --- | --- |
-| Day 7 baseline | Clean `main` at `a22c504`. All 200 tests passed in Debug and Release before integration. |
-| Browser code on main | [5f87b98](https://github.com/Maddy2437/OS_Simulator/commit/5f87b9887f32107d993e61706b0a4296203c9db7). Fetched tree `7ee67c922df247de703f2dbac1f86c8bad9b6878` matches the clean build. |
-| Technical guides on main | [ee211e2](https://github.com/Maddy2437/OS_Simulator/commit/ee211e2f7bee6f3cac8a2af1fcdcdfe21b1cbc9e). The final status and log revision is available in [main history](https://github.com/Maddy2437/OS_Simulator/commits/main/). |
-| Native builds | Debug, Release, tests-off Release, ASan/UBSan and clean Release passed. Leak checking was disabled. |
-| Regression suite | 200/200 GoogleTests in 44 suites, 1,200 schedule checks and 300 paging runs covering 19,200 reference rows |
-| Browser build | Emscripten 4.0.20, TypeScript and Vite production build passed. The clean export produced identical static files. |
-| Frontend tests | 11/11 real-module service tests and 10/10 React tests passed |
-| Playwright | Four complete Chromium viewport runs and the missing-binary check passed |
+| Day 8 baseline | Clean main at 35d0e06. 200 native and 21 frontend cases passed. |
+| Candidate code | [d30459a](https://github.com/Maddy2437/OS_Simulator/commit/d30459ad71db12734c593b28c48908e462e26494) fixes two scheduling boundaries, malformed loads and stale inspection replies. |
+| Native | 205/205 in 45 suites in Debug, clean Release and ASan/UBSan. Hosted leak-enabled job passed. |
+| Independent checks | 1,200 schedule runs and 300 paging runs with 19,200 rows matched. |
+| Browser | 26/26 Vitest cases. Strict TS, lint, production build, four viewports, reset and reload, blocked binary and large trace passed. |
+| Stress | 1M kernel events, 101K scheduler events, 100K debugger events and 8,436 browser events. [Measurements](docs/PERFORMANCE_BENCHMARKS.md) |
+| CI | [Hosted validation](https://github.com/Maddy2437/OS_Simulator/actions/runs/49453423838) and [sanitizer job](https://github.com/Maddy2437/OS_Simulator/actions/runs/49453859307/job/152233798606) passed. Check [main](https://github.com/Maddy2437/OS_Simulator/commits/main/) for the final documentation revision. |
 
 ## Run locally
 
@@ -46,9 +45,8 @@ See [browser validation](docs/FRONTEND_TESTING.md) and [native validation](TESTI
   experiment through 117 events and tick 17. The additional-job branch
   reaches 134 events and tick 23. Returning to main preserves its history.
 
-## Day 9 readiness
+## Next milestone
 
-The Day 8 application is buildable and ready for the next brief. Day 9 has
-not started. No deployment was performed. Sessions remain in memory, the
-browser uses bounded inputs and Chromium is the verified browser. See
-[known limitations](docs/KNOWN_LIMITATIONS.md) and the [daily log](DAILY_LOG.md).
+Day 10 remains pending. No deployment or release tag has been made.
+Use the [release checklist](docs/RELEASE_READINESS.md), [known limitations](docs/KNOWN_LIMITATIONS.md)
+and [daily log](DAILY_LOG.md) for the handoff.

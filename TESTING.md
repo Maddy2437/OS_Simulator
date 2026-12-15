@@ -25,7 +25,10 @@ to the unpacked source.
 
 ## Coverage
 
-The native test executable contains 200 cases in 44 suites. Day 1's 19 cases
+The native test executable contains 205 cases in 45 suites. Day 9 added
+[five System integration tests](docs/INTEGRATION_TESTS.md). Run
+`bash scripts/ci.sh` for the release checks after installing the
+[prerequisites](README.md#release-checks). Day 1's 19 cases
 remain unchanged in `engine/tests/core_tests.cpp`. The 21 Day 2 additions live in
 `dispatcher_tests.cpp` and `kernel_tests.cpp` in the same directory.
 

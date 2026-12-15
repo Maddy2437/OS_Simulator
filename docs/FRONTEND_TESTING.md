@@ -21,6 +21,13 @@ When a Chromium executable is already available, export `CHROMIUM_PATH`
 as its absolute path and skip the browser download. The test server uses
 an ephemeral loopback port and the production `dist` directory.
 
+## Day 9 validation
+
+Run `npm run lint`, `node tests/bench.mjs` and `python3 tests/scale.py` in
+frontend after the production build. The [updated QA record](FRONTEND_QA.md)
+covers 26 tests and additional browser journeys. The [current measurements](PERFORMANCE_BENCHMARKS.md)
+supersede the historical sample below.
+
 ## Coverage and Day 8 observations
 
 - [11 service tests](../frontend/tests/service.test.ts) use the compiled

@@ -650,3 +650,33 @@ The final handoff changes this log and [project status](PROJECT_STATUS.md).
 Run `git log -1 --format=%H -- DAILY_LOG.md` on the Day 8 checkout to
 resolve that revision. [Browser limitations](docs/KNOWN_LIMITATIONS.md)
 remain documented. Day 9 has not started.
+
+## Day 9 · 15 December 2026 · Release stabilization
+
+### Baseline and triage
+
+Verified clean main at 35d0e069fed43d96f3da90a23f6250ee17966c63 and reproduced the
+Day 8 suite in a clean export. Recorded [timings](docs/PERFORMANCE_BASELINE.md)
+and [inventory](docs/PROJECT_HEALTH_AUDIT.md). No prior workflow existed.
+
+### Changes and checks
+
+- [d30459a](https://github.com/Maddy2437/OS_Simulator/commit/d30459ad71db12734c593b28c48908e462e26494)
+  fixed a late switch recipient, a bypassed RR deadline, malformed WASM payloads,
+  superseded inspections and rejected-command recovery. Added five system tests,
+  five frontend tests, reset and load-failure coverage, scale checks and benchmarks.
+  Grouping debugger paths reduced the paired median navigation time from
+  116.0 to 37.3 ms. The candidate million-event kernel median was slower.
+- [069e4ba](https://github.com/Maddy2437/OS_Simulator/commit/069e4ba45260fd262bde87f898e81a2b0395344a)
+  added the [passing hosted validation](https://github.com/Maddy2437/OS_Simulator/actions/runs/49453423838).
+  [ebb3732](https://github.com/Maddy2437/OS_Simulator/commit/ebb37328e869550af98ea7687af5c99643e51b1a)
+  added a hosted sanitizer job. Local LeakSanitizer failed at process teardown
+  under tracing. Hosted detect_leaks=1 passed all 205 tests. Pinned action
+  revisions for the handoff after reviewing runner runtime warnings.
+- Debug and Release each passed 205 GoogleTests. Independent oracles matched
+  1,200 schedules and 19,200 reference rows. Real WASM, TypeScript, Biome,
+  26 Vitest cases, four viewport journeys, synchronization, missing-binary
+  and browser scale checks passed. npm audit reported zero vulnerabilities.
+- The [release decision](docs/RELEASE_READINESS.md) records outstanding P2/P3
+  items. No Day 10 work started. Find this handoff with
+  `git log -1 --format=%H -- DAILY_LOG.md`.

@@ -7,7 +7,14 @@ The simulator models OS decisions in virtual time. It does not execute processes
 
 [Repository](https://github.com/Maddy2437/OS_Simulator) · [Milestone status](PROJECT_STATUS.md) · [Architecture](ARCHITECTURE.md) · [Test guide](TESTING.md)
 
-### What works on Day 8
+### Day 9 release candidate
+
+**Conditionally ready** for a bounded Chromium demonstration.
+[Release decision](docs/RELEASE_READINESS.md) · [QA report](docs/QA_REPORT.md) ·
+[Audit](docs/PROJECT_HEALTH_AUDIT.md) · [Performance](docs/PERFORMANCE_BENCHMARKS.md) ·
+[GitHub Actions](https://github.com/Maddy2437/OS_Simulator/actions/workflows/qa.yml)
+
+### What works
 
 - **[Time-travel debugger](TIME_TRAVEL_DEBUGGER.md)** — immutable checkpoints, forward and backward stepping, historical filtering, structured state comparisons and independent workload branches.
 - **[Paging experiments](PAGING_PERFORMANCE.md)** — a process-tagged LRU TLB, demand faults, FIFO, LRU, offline Optimal, dirty write-backs and per-reference comparisons.
@@ -16,9 +23,27 @@ The simulator models OS decisions in virtual time. It does not execute processes
 - **Process management** — typed PIDs, inspectable PCBs, automatic admission, one CPU, FIFO selection, context-switch cost, preemption, I/O and simulated fork, exec, wait and exit.
 - **Native kernel** — monotonic virtual time, typed callbacks, deterministic scheduling, step, bounded runs, pause, resume, reset and inspectable execution outcomes.
 - **[Interactive workspace](docs/USER_GUIDE.md)** — seven scenarios and six React views connected to the C++ engine through a WebAssembly worker.
-- **Verification** — 200 GoogleTest cases, 300 independent paging comparisons, 1,200 independent schedule checks, 21 frontend tests, a Playwright workflow at four viewport sizes and a [reproducible benchmark](BENCHMARKS.md) through one million events.
+- **Verification** — 205 GoogleTest cases, 300 independent paging comparisons, 1,200 independent schedule checks, 26 frontend tests, a Playwright workflow at four viewport sizes and a [reproducible benchmark](BENCHMARKS.md) through one million events.
 
 The goal is to let students follow OS decisions and engineers inspect the C++ behind them. No API key or application server is required.
+
+### Release checks
+
+Use a C++20 toolchain, CMake 3.24+, Python 3.12, [Emscripten 4.0.20 and Node 24](docs/WASM_INTEGRATION.md).
+In an activated Python virtual environment at the repository root run
+
+```bash
+python -m pip install clang-format==19.1.7 playwright==1.62.0
+python -m playwright install --with-deps chromium
+bash scripts/ci.sh
+```
+
+The script builds Release, runs native tests, two independent oracles,
+a debugger demo and stress checks, installs the locked frontend dependencies
+with npm ci, checks lint and types, compiles WASM and runs Vitest and Playwright.
+See [integration evidence](docs/INTEGRATION_TESTS.md), [browser checks](docs/FRONTEND_QA.md)
+and [WASM validation](docs/WASM_VALIDATION.md).
+
 
 ### Open the interactive simulator
 
