@@ -1,6 +1,7 @@
+import { useInspection } from '../hooks/useInspection'
 import { useState } from 'react'
 import { BookMarked, GitBranch, History, Split } from 'lucide-react'
-import { act, message, patch, useCaps, useStateView } from '../store/workspace'
+import { act, useCaps, useStateView } from '../store/workspace'
 import { service } from '../services/simulation'
 import { Empty, Panel, pid, Stats, Table } from '../components/common'
 import { summary } from './Events'
@@ -15,6 +16,7 @@ function Compare() {
   const [a, start] = useState(list[0].id),
     [b, end] = useState(list.at(-1)!.id),
     [result, set] = useState<Diff>()
+  const { inspect, invalidate } = useInspection<Diff>(set)
   const options = list.map((c) => (
     <option key={c.id} value={c.id}>
       {label(c)}
@@ -29,6 +31,7 @@ function Compare() {
             value={a}
             onChange={(e) => {
               start(+e.target.value)
+              invalidate()
               set(undefined)
             }}
           >
@@ -41,21 +44,14 @@ function Compare() {
             value={b}
             onChange={(e) => {
               end(+e.target.value)
+              invalidate()
               set(undefined)
             }}
           >
             {options}
           </select>
         </label>
-        <button
-          className="secondary"
-          onClick={() =>
-            service
-              .diff(a, b)
-              .then(set)
-              .catch((e) => patch({ error: message(e) }))
-          }
-        >
+        <button className="secondary" onClick={() => inspect(service.diff(a, b))}>
           Compare states
         </button>
       </div>
@@ -84,6 +80,13 @@ function Compare() {
         ))}
     </Panel>
   )
+}
+// Each mark occupies its original coordinate. Combine subpaths to avoid one
+// React element and DOM node per recorded event. The range still seeks by event.
+function ticks(first: number, end: number, total: number) {
+  let path = ''
+  for (let i = first; i <= end; i++) path += 'M' + (i * 1000) / total + ' 10v14'
+  return path
 }
 export function Debugger() {
   const s = useStateView(),
@@ -127,13 +130,8 @@ export function Debugger() {
               aria-label="Executed events and checkpoints"
               role="img"
             >
-              {s.events.map((e) => (
-                <path
-                  key={e.position}
-                  d={'M' + (e.position * 1000) / total + ' 10v14'}
-                  stroke={e.position <= s.position ? '#43e4aa' : '#67737b'}
-                />
-              ))}
+              <path d={ticks(1, s.position, total)} stroke="#43e4aa" />
+              <path d={ticks(s.position + 1, total, total)} stroke="#67737b" />
               {checkpoints.map((c) => (
                 <path
                   key={c.id}

@@ -26,6 +26,9 @@ public:
     [[nodiscard]] SimulationStatus status() const noexcept { return status_; }
     [[nodiscard]] Tick now() const noexcept { return clock_.now(); }
     [[nodiscard]] std::size_t pending() const noexcept { return queue_.size(); }
+    [[nodiscard]] std::optional<SimulationEvent> pending_event(Sequence id) const {
+        return queue_.find(id);
+    }
     [[nodiscard]] std::optional<Tick> next_time() const noexcept {
         if (const auto* next = queue_.peek()) return next->timestamp();
         return {};

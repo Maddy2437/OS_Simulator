@@ -108,6 +108,7 @@ if(BUILD_TESTING)
         tests/snapshot_tests.cpp
         tests/debugger_tests.cpp
         tests/replay_integration_tests.cpp
+        tests/system_tests.cpp
     )
     target_link_libraries(kernelx_tests PRIVATE kernelx_engine GTest::gtest_main)
     kernelx_warnings(kernelx_tests)
@@ -117,6 +118,9 @@ endif()
 
 option(KERNELX_BUILD_BENCHMARKS "Build the standalone simulation benchmark" OFF)
 if(KERNELX_BUILD_BENCHMARKS)
+    add_executable(kernelx_system_benchmark benchmarks/system_benchmark.cpp)
+    target_link_libraries(kernelx_system_benchmark PRIVATE kernelx_engine)
+    kernelx_warnings(kernelx_system_benchmark)
     add_executable(kernelx_debugger_benchmark benchmarks/debugger_benchmark.cpp)
     target_link_libraries(kernelx_debugger_benchmark PRIVATE kernelx_engine)
     kernelx_warnings(kernelx_debugger_benchmark)

@@ -83,7 +83,7 @@ export function Processes() {
             [
               'Mapped pages',
               space ? (
-                <a className="link" href="#memory">
+                <a key="space" className="link" href="#memory">
                   {space.mapped} of {space.limit / s.memory.pageSize}
                 </a>
               ) : (

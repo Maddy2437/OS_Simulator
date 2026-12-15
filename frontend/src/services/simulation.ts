@@ -63,7 +63,8 @@ export class SimulationService {
   // Serialize transport and delta application even if the UI replaces an in-flight scenario.
   private request<T extends Result>(command: Command): Promise<T> {
     const work = this.serial.then(async () => {
-      const reply = await (this.send ??= workerTransport())(command)
+      this.send ??= workerTransport()
+      const reply = await this.send(command)
       if (!reply.ok) throw new SimulationError(reply.code, reply.message)
       return reply.value as T
     })

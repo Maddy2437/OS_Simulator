@@ -168,3 +168,34 @@ test('back-to-back replacement supersedes a running scenario', async () => {
   expect(await service.getCurrentState()).toEqual(loaded)
   expect(service.getEventHistory()).toHaveLength(0)
 })
+
+test('malformed loads report input errors without replacing the active session', async () => {
+  const original = await service.loadScenario(debug, 3)
+  for (const scenario of [
+    undefined,
+    null,
+    { ...debug, jobs: [null] },
+    { ...debug, accesses: {} },
+    { ...debug, accesses: [null] },
+  ]) {
+    const request = { op: 'load' as const, preview: 0, scenario: scenario as unknown as typeof debug }
+    expect(native.request('load', request)).toMatchObject({ ok: false, code: 'INVALID_INPUT' })
+    expect(await service.getCurrentState()).toEqual(original)
+  }
+})
+
+test('a fresh module has no state or history from another session', async () => {
+  const second = await createSession()
+  try {
+    const isolated = new SimulationService(async (cmd) => second.request(cmd.op, cmd))
+    await expect(isolated.getCurrentState()).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await isolated.loadScenario(scenarios[4])
+    const final = await isolated.run()
+    expect(final.processes).toHaveLength(1)
+    expect(final.events.every((e) => !e.pid || e.pid === 1)).toBe(true)
+    expect(final.branches).toHaveLength(1)
+    expect(final.memory.occupied).toBe(0)
+  } finally {
+    second.delete()
+  }
+})

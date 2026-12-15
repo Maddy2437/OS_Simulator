@@ -51,24 +51,31 @@ export async function load(config: Scenario, preview = 0) {
     patch({ error })
     return
   }
-  const token = ++revision
   const previous = get()
+  if (previous.phase === 'loading' && previous.config) return
+  const token = ++revision
   patch({ state: undefined, phase: 'loading', playing: false, busy: false, error: undefined })
   try {
     const state = await service.loadScenario(config, preview)
     if (token === revision)
       patch({ state, config, phase: 'ready', pid: 1, event: 0, session: previous.session + 1 })
   } catch (e) {
-    if (token === revision)
-      patch({ state: previous.state, phase: previous.state ? 'ready' : 'offline', error: message(e) })
+    if (token === revision) await recover(token, e, !!previous.state)
   }
+}
+// A command queued ahead of a rejected seek/load may have advanced the
+// engine. Read its authoritative cursor before re-enabling the controls.
+async function recover(token: number, error: unknown, hasSession = true) {
+  const state = hasSession ? await service.getCurrentState().catch(() => undefined) : undefined
+  if (token === revision)
+    patch({ state, playing: false, phase: state ? 'ready' : 'offline', error: message(error) })
 }
 export function pause() {
   service.pause()
   patch({ playing: false })
 }
 export async function play(finish = false) {
-  if (get().busy || get().playing) return
+  if (!get().state || get().busy || get().playing) return
   const token = ++revision
   patch({ playing: true, error: undefined })
   try {
@@ -79,13 +86,13 @@ export async function play(finish = false) {
       () => (finish ? 0 : get().speed),
     )
   } catch (e) {
-    if (token === revision) patch({ error: message(e) })
+    if (token === revision) await recover(token, e)
   } finally {
     if (token === revision) patch({ playing: false })
   }
 }
 export async function act(command: Mutation) {
-  if (get().busy && command.op !== 'seek') return
+  if (!get().state || (get().busy && command.op !== 'seek')) return
   pause()
   const token = ++revision
   patch({ busy: true, error: undefined })
@@ -96,7 +103,7 @@ export async function act(command: Mutation) {
       patch({ state, ...(changed ? { pid: 1, event: 0 } : {}) })
     }
   } catch (e) {
-    if (token === revision) patch({ error: message(e) })
+    if (token === revision) await recover(token, e)
   } finally {
     if (token === revision) patch({ busy: false })
   }

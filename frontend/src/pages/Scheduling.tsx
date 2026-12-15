@@ -1,10 +1,11 @@
+import { useInspection } from '../hooks/useInspection'
 import { memo, useState } from 'react'
 import { Activity, ChartColumn, Plus, Settings2, Trash2 } from 'lucide-react'
 import { Gantt } from '../components/Gantt'
 import { Panel, percent, Pid, Stats, Table } from '../components/common'
 import { algorithms, type Algorithm, type Job, type Scenario, type ScheduleResult } from '../services/types'
 import { service } from '../services/simulation'
-import { load, message, patch, useCaps, useConfig, useStateView } from '../store/workspace'
+import { load, useCaps, useConfig, useStateView } from '../store/workspace'
 import { job, validate } from './scenarios'
 import { Decisions } from './Overview'
 
@@ -249,6 +250,7 @@ export function Scheduling() {
     caps = useCaps(),
     m = s.metrics
   const [rows, set] = useState<ScheduleResult[]>([])
+  const { inspect } = useInspection<ScheduleResult[]>(set)
   return (
     <>
       <Configuration />
@@ -258,15 +260,7 @@ export function Scheduling() {
         icon={ChartColumn}
         actions={
           caps.comparison && (
-            <button
-              className="secondary"
-              onClick={() =>
-                service
-                  .compare()
-                  .then(set)
-                  .catch((e) => patch({ error: message(e) }))
-              }
-            >
+            <button className="secondary" onClick={() => inspect(service.compare())}>
               Compare algorithms
             </button>
           )

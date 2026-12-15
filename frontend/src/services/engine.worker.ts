@@ -10,7 +10,8 @@ async function initialize(url: string) {
 self.onmessage = async ({ data: { id, command, url } }: MessageEvent<Request>) => {
   let result: Response
   try {
-    const native = await (session ??= initialize(url))
+    session ??= initialize(url)
+    const native = await session
     result = { id, reply: native.request(command.op, command) }
   } catch (error) {
     result = { id, reply: { ok: false, code: 'LOAD', message: String(error) } }

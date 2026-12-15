@@ -11,6 +11,7 @@ public:
     [[nodiscard]] std::optional<SimulationEvent> pop();
     [[nodiscard]] bool empty() const noexcept { return events_.empty(); }
     [[nodiscard]] std::size_t size() const noexcept { return events_.size(); }
+    [[nodiscard]] std::optional<SimulationEvent> find(Sequence id) const;
     [[nodiscard]] bool cancel(Sequence id);
     void reset();
 

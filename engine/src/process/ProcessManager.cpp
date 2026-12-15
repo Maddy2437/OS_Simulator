@@ -131,7 +131,8 @@ ProcessControlBlock& ProcessManager::active(ProcessId pid) {
     auto& pcb = table_.edit(pid);
     if (cpu_.running() != pid) throw std::logic_error("operation requires the running process");
     // Another event may precede a slice endpoint at the same virtual timestamp.
-    if (expired_ || pcb.current_burst() == 0) {
+    const bool quantum_due = cpu_.quantum_ && engine_.now() - cpu_.started_at_ >= *cpu_.quantum_;
+    if (expired_ || quantum_due || pcb.current_burst() == 0) {
         throw std::logic_error("process the pending CPU endpoint first");
     }
     return pcb;
@@ -144,8 +145,18 @@ void ProcessManager::make_ready(ProcessControlBlock& pcb, Cause cause) {
     if (cause == Cause::Admit) kind = ProcessKind::ProcessAdmitted;
     if (cause == Cause::Preempt) kind = ProcessKind::ProcessPreempted;
     emit(pcb.pid, kind);
-    if (cause != Cause::Preempt && scheduler_ && scheduler_->preemptive() && cpu_.running()) {
+    if (cause == Cause::Preempt || !scheduler_ || !scheduler_->preemptive()) return;
+    if (cpu_.running()) {
         request_decision();
+    } else if (const auto target = cpu_.target()) {
+        // A dynamically inserted arrival may run after switch completion but
+        // before dispatch. Keep the dispatch event's PID and CPU owner aligned.
+        const auto pending = engine_.pending_event(cpu_.pending_);
+        if (!pending || !std::holds_alternative<CpuDispatch>(pending->payload())) return;
+        const auto next = scheduler_->confirm(engine_.now(), ready_, table_, *target);
+        if (next == *target) return;
+        if (!engine_.cancel(cpu_.pending_)) throw std::logic_error("lost pending dispatch");
+        cpu_.finish_switch(engine_, *target, next);
     }
 }
 

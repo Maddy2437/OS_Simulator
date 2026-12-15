@@ -31,6 +31,12 @@ std::optional<SimulationEvent> EventQueue::pop() {
     return event;
 }
 
+std::optional<SimulationEvent> EventQueue::find(Sequence id) const {
+    const auto it = std::ranges::find(events_, id, &SimulationEvent::sequence);
+    if (it == events_.end()) return {};
+    return *it;
+}
+
 bool EventQueue::cancel(Sequence id) {
     auto it = std::ranges::find(events_, id, &SimulationEvent::sequence);
     if (it == events_.end()) return false;

@@ -5,6 +5,10 @@
 
 namespace kernelx::web {
 namespace {
+void require_object(const JS& value) {
+    if (value.isNull() || value.typeOf().as<std::string>() != "object")
+        throw std::invalid_argument("Expected a request object");
+}
 int integer(const JS& input, const char* field, int low = 0, int high = 1'000'000) {
     const auto v = input[field];
     if (v.typeOf().as<std::string>() == "number") {
@@ -13,6 +17,11 @@ int integer(const JS& input, const char* field, int low = 0, int high = 1'000'00
     }
     throw std::invalid_argument(std::string(field) + " must be an integer from " +
         std::to_string(low) + " to " + std::to_string(high));
+}
+int array_size(const JS& value, int minimum, int maximum) {
+    if (!JS::global("Array").call<bool>("isArray", value))
+        throw std::invalid_argument("Expected an array");
+    return integer(value, "length", minimum, maximum);
 }
 std::string text(const JS& input, const char* key) {
     const auto v = input[key];
@@ -42,6 +51,7 @@ JS capabilities() {
 }
 
 std::unique_ptr<DebuggerController> load(const JS& input, int preview) {
+    require_object(input);
     MemoryConfig cfg;
     cfg.physical_bytes = static_cast<unsigned>(integer(input, "frames", 1, 64)) * cfg.page_size;
     cfg.tlb_capacity = static_cast<unsigned>(integer(input, "tlb", 1, 32));
@@ -49,9 +59,10 @@ std::unique_ptr<DebuggerController> load(const JS& input, int preview) {
     ProcessManager os{Scheduler{choice(input, "algorithm", algorithms), integer(input, "quantum", 1, 100)},
                       integer(input, "overhead", 0, 20), cfg};
     const auto jobs = input["jobs"];
-    const int n = integer(jobs, "length", 1, 12);
+    const int n = array_size(jobs, 1, 12);
     for (int i = 0; i < n; ++i) {
         const auto j = jobs[i];
+        require_object(j);
         ProcessConfig program{text(j, "name"), integer(j, "burst", 1, 100), integer(j, "priority", -99, 99)};
         if (const auto after = integer(j, "ioAfter", 0, 99))
             program.io = IoPlan{after, integer(j, "ioDuration", 1, 100)};
@@ -59,11 +70,12 @@ std::unique_ptr<DebuggerController> load(const JS& input, int preview) {
     }
     auto& vm = os.memory();
     const auto commands = input["accesses"];
-    const int size = integer(commands, "length", 0, 100);
+    const int size = array_size(commands, 0, 100);
     ReferenceTrace trace;
     Tick last = 0;
     for (int i = 0; i < size; ++i) {
         const auto op = commands[i];
+        require_object(op);
         const ProcessId pid{integer(op, "pid", 1, n)};
         const Tick at = integer(op, "at", 0, 1000);
         if (at < last) throw std::invalid_argument("Order references by tick");
@@ -133,6 +145,7 @@ class Session {
 
     JS dispatch(const std::string& op, const JS& input) {
         if (op == "capabilities") return capabilities();
+        require_object(input);
         if (op == "load") {
             debugger_ = load(input["scenario"], integer(input, "preview"));
             quantum_ = integer(input["scenario"], "quantum", 1, 100);

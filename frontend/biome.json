@@ -1,0 +1,11 @@
+{
+  "files": { "includes": ["**/*.ts", "**/*.tsx", "**/*.mjs"] },
+  "linter": {
+    "rules": {
+      "recommended": false,
+      "correctness": { "recommended": true },
+      "suspicious": { "recommended": true, "noArrayIndexKey": "off" },
+      "security": { "recommended": true }
+    }
+  }
+}

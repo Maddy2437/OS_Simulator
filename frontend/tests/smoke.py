@@ -130,6 +130,60 @@ def check_workspace(page, width):
     assert not errors, errors
 
 
+def check_synchronization(page):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    # Hold an actual binary request until the loading screen has been checked.
+    def check_loading(route):
+        expect(page.get_by_text("Loading simulation…")).to_be_visible()
+        expect(button(page, "Play")).to_be_disabled()
+        route.continue_()
+
+    page.route("**/*.wasm", check_loading, times=1)
+    page.goto("/")
+    cursor = page.get_by_test_id("cursor")
+    expect(cursor).to_have_text("267")
+    scenario = page.get_by_label("Scenario", exact=True)
+    scenario.select_option(label="Time travel")
+    expect(cursor).to_have_text("0")
+    for name in ("Dashboard", "Process Explorer", "CPU Scheduling", "Memory Explorer",
+                 "Event Inspector", "Debugger"):
+        navigate(page, name)
+        title = {"Dashboard": "System overview", "CPU Scheduling": "CPU scheduling", "Debugger": "Time-travel debugger"}.get(name, name.capitalize())
+        expect(page.locator("h1")).to_have_text(title)
+        button(page, "Step forward").click()
+        expect(cursor).to_have_text("1")
+        button(page, "Reset").click()
+        expect(cursor).to_have_text("0")
+        expect(button(page, "Step backward")).to_be_disabled()
+        expect(scenario).to_have_value("Time travel")
+    # No task can finish in this JS turn. Only the first step is admitted.
+    page.evaluate("""() => {
+        const step = document.querySelector('[aria-label="Step forward"]')
+        for (let i=0; i<20; i++) step.click()
+    }""")
+    expect(cursor).to_have_text("1")
+    button(page, "Play").click()
+    navigate(page, "Process Explorer")
+    expect(page.locator(".title .badge")).to_have_text("Playing")
+    button(page, "Pause").click()
+    expect(button(page, "Play")).to_be_enabled()
+    button(page, "Play").click()
+    # Replace an active session, then drain its successor and inspect isolation.
+    scenario.select_option(label="Page faults")
+    expect(cursor).to_have_text("0")
+    button(page, "Run to completion").click()
+    expect(page.locator(".title .badge")).to_have_text("Completed")
+    expect(page.get_by_test_id("time")).to_have_text("9")
+    expect(button(page, "Inspect P1 reader")).to_be_visible()
+    expect(button(page, "Inspect P2 worker")).to_have_count(0)
+    page.reload()
+    expect(cursor).to_have_text("267")
+    expect(scenario).to_have_value("Mixed workload")
+    expect(button(page, "Inspect P2 renderer")).to_be_visible()
+    assert not errors, errors
+
+
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -151,6 +205,10 @@ def main():
                 check_workspace(page, width)
                 page.close()
                 print(f"{width} x {height} passed")
+            page = browser.new_page(base_url=base)
+            check_synchronization(page)
+            print("Loading, six resets, burst clicks, live navigation, pause/resume, switch and reload passed")
+            page.close()
             page = browser.new_page(base_url=base)
             page.route("**/*.wasm", lambda route: route.abort())
             page.goto("/")

@@ -1,8 +1,9 @@
+import { useInspection } from '../hooks/useInspection'
 import { useState } from 'react'
 import { Database, HardDrive, ScanLine, TableProperties } from 'lucide-react'
 import { color, Empty, Panel, percent, pid, Pid, Stats, Table } from '../components/common'
 import { service } from '../services/simulation'
-import { message, patch, useStateView, useWorkspace } from '../store/workspace'
+import { patch, useStateView, useWorkspace } from '../store/workspace'
 import type { Access, PagingResult, Reference } from '../services/types'
 
 export function Frames({ compact = false }: { compact?: boolean }) {
@@ -98,6 +99,7 @@ function Probe({ process }: { process: number }) {
   const [address, setAddress] = useState('42'),
     [access, setAccess] = useState<Access>('Read')
   const [result, set] = useState<Reference>()
+  const { inspect, invalidate } = useInspection<Reference>(set)
   const valid = /^\d+$/.test(address) && Number(address) <= 1000000
   const fixed = useStateView().memory.policy === 'Optimal'
   return (
@@ -110,11 +112,7 @@ function Probe({ process }: { process: number }) {
             className="row form"
             onSubmit={(e) => {
               e.preventDefault()
-              if (valid)
-                service
-                  .probe({ pid: process, address: Number(address), access })
-                  .then(set)
-                  .catch((e) => patch({ error: message(e) }))
+              if (valid) inspect(service.probe({ pid: process, address: Number(address), access }))
             }}
           >
             <label>
@@ -124,6 +122,7 @@ function Probe({ process }: { process: number }) {
                 inputMode="numeric"
                 value={address}
                 onChange={(e) => {
+                  invalidate()
                   set(undefined)
                   setAddress(e.target.value)
                 }}
@@ -134,6 +133,7 @@ function Probe({ process }: { process: number }) {
               <select
                 value={access}
                 onChange={(e) => {
+                  invalidate()
                   set(undefined)
                   setAccess(e.target.value as Access)
                 }}
@@ -236,6 +236,7 @@ export function MemoryExplorer() {
   const space = m.spaces.find((x) => x.pid === selected) ?? m.spaces[0]
   const [runs, set] = useState<PagingResult[]>([]),
     [index, pick] = useState(0)
+  const { inspect } = useInspection<PagingResult[]>(set)
   const invalidations = s.events
     .slice(0, s.position)
     .filter((e) => e.type === 'TlbInvalidated' || e.type === 'TlbEntryEvicted')
@@ -345,15 +346,7 @@ export function MemoryExplorer() {
       <Panel
         title="Page references"
         actions={
-          <button
-            className="secondary"
-            onClick={() =>
-              service
-                .belady()
-                .then(set)
-                .catch((e) => patch({ error: message(e) }))
-            }
-          >
+          <button className="secondary" onClick={() => inspect(service.belady())}>
             Compare Belady trace
           </button>
         }

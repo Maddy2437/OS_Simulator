@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act as flush, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../src/App'
-import { patch, useWorkspace } from '../src/store/workspace'
-import { SimulationService } from '../src/services/simulation'
+import { act as command, patch, useWorkspace } from '../src/store/workspace'
+import { service as live, SimulationService } from '../src/services/simulation'
 import { scenarios } from '../src/pages/scenarios'
 import { createSession } from './wasm'
 import type { Session, State, Capabilities } from '../src/services/types'
@@ -113,4 +113,52 @@ test('the trace editor validates event order before changing sessions', async ()
   fireEvent.click(screen.getByText('Add reference'))
   expect(screen.getByLabelText('Reference address 31')).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('changing an address invalidates a late translation', async () => {
+  view('memory')
+  const response = native.request('probe', { op: 'probe', pid: 1, address: 42, access: 'Read' })
+  if (!response.ok || !('vpn' in response.value)) throw new Error('probe failed')
+  const spy = vi.spyOn(live, 'probe').mockResolvedValueOnce(response.value)
+  try {
+    await flush(async () => {
+      fireEvent.click(screen.getByText('Translate'))
+      fireEvent.change(screen.getByLabelText('Virtual byte address'), { target: { value: '256' } })
+    })
+    expect(spy).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Physical address')).toBeNull()
+  } finally {
+    spy.mockRestore()
+  }
+})
+
+test('a late comparison cannot label different checkpoints', async () => {
+  view('debugger')
+  const spy = vi.spyOn(live, 'diff').mockResolvedValueOnce({ identical: true, rows: [] })
+  try {
+    await flush(async () => {
+      fireEvent.click(screen.getByText('Compare states'))
+      fireEvent.change(screen.getByLabelText('Before'), { target: { value: '2' } })
+    })
+    expect(spy).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Identical simulation states.')).toBeNull()
+  } finally {
+    spy.mockRestore()
+  }
+})
+
+test('rejected overlapping seek resynchronizes to the completed native step', async () => {
+  const isolated = new SimulationService(async (cmd) => native.request(cmd.op, cmd))
+  await isolated.loadScenario(scenarios[0], 24)
+  const send = vi.spyOn(live, 'execute').mockImplementation((cmd) => isolated.execute(cmd))
+  try {
+    await Promise.all([command({ op: 'advance', steps: 1 }), command({ op: 'seek', position: 99999 })])
+    const w = useWorkspace.getState()
+    expect(w.state?.position).toBe(268)
+    expect(w.state).toEqual(await isolated.getCurrentState())
+    expect(w.error).toMatch(/beyond recorded history/)
+    expect(w.busy).toBe(false)
+  } finally {
+    send.mockRestore()
+  }
 })

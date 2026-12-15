@@ -37,7 +37,11 @@ such handoff once, including at cost zero. ContextSwitchStarted identifies
 the initial reservation. It stays Ready during the switch. At
 ContextSwitchCompleted, SRTF and preemptive priority can redirect to a
 strictly better candidate without another charge. CpuDispatch identifies
-the actual recipient. Other policies honor the original reservation.
+the actual recipient. An admission or wakeup between completion and dispatch
+rechecks these two preemptive policies and can replace the pending dispatch
+at the same tick without another handoff. Other policies honor the original
+reservation. While paused at a due RR deadline, process the timer and scheduling
+point before issuing running-owner commands such as exec.
 
 ## Run a workload
 
